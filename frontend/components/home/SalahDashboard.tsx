@@ -29,6 +29,7 @@ import {
   scheduleAdhan,
 } from "@/lib/notification-schedule";
 import { loadNotificationPrefs, saveNotificationPrefs } from "@/lib/notification-prefs";
+import { RemindersPanel } from "@/components/home/RemindersPanel";
 
 /** Circle r=19 in the countdown ring's 44×44 viewBox. */
 const NEXT_PRAYER_RING_CIRCUMFERENCE = 2 * Math.PI * 19;
@@ -508,6 +509,8 @@ export function SalahDashboard({ times, locationLabel, loading, error, onRefresh
         </div>
       )}
 
+
+      {times && <RemindersPanel times={times} />}
 
       {monthStats && yearStats && (monthStats.daysTracked > 0 || yearStats.daysTracked > 0) && (
         <div className="rounded-2xl bg-white/10 md:backdrop-blur-md">

@@ -170,7 +170,7 @@ export function useSalah(): SalahState {
       prayerTimes.prayers.forEach((p) => {
         starts[p.id] = p.start;
       });
-      applyAllNotificationSchedules(loadNotificationPrefs(), starts, prayerTimes.timezone);
+      // Location first: the APK's reminder scheduler fetches prayer times for it.
       nativeSetPrayerLocation({
         lat,
         lng,
@@ -180,6 +180,7 @@ export function useSalah(): SalahState {
         offsets: { ...(opts.offsets ?? DEFAULT_SALAH_SETTINGS.offsets) },
         timezone: prayerTimes.timezone,
       });
+      applyAllNotificationSchedules(loadNotificationPrefs(), starts, prayerTimes.timezone, prayerTimes.hijri?.month?.number);
       localStorage.setItem(COORDS_KEY, JSON.stringify({ lat, lng }));
       localStorage.setItem(TIMES_KEY, JSON.stringify({ times: prayerTimes, settingsKey: settingsKey(opts) }));
     } catch {
@@ -201,7 +202,7 @@ export function useSalah(): SalahState {
         computed.prayers.forEach((p) => {
           starts[p.id] = p.start;
         });
-        applyAllNotificationSchedules(loadNotificationPrefs(), starts, computed.timezone);
+        applyAllNotificationSchedules(loadNotificationPrefs(), starts, computed.timezone, computed.hijri?.month?.number);
       } catch {
         if (!background) setError("salahErrorLoad");
       }

@@ -147,7 +147,7 @@ describe("codecs", () => {
       ],
     };
     const items: SyncItems = Object.fromEntries(Object.entries(hifzCodec.toItems(state)).map(([k, { v }]) => [k, { v, t: 1 }]));
-    const back = hifzCodec.fromItems(items, { ...state, items: [] });
+    const back = hifzCodec.fromItems(items, { ...state, items: [] as typeof state.items });
     assert.deepEqual(back.items.map((i) => i.id), ["1:1-3", "36:1-3"]);
     assert.deepEqual(back.settings, state.settings);
     items["item:1:1-3"] = { t: 2, d: 1 };

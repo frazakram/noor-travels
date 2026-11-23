@@ -35,6 +35,9 @@ type NoorAndroidBridge = {
   setPrayerLocation?: (json: string) => void;
   /** 1.9+: JSON of the native playback session (lib/playback-session.ts), or "null". */
   getQuranPlaybackSession?: () => string;
+  /** 1.10+: the reminders list (JSON array, lib/reminders.ts NativeReminderSpec); the APK arms
+   *  real alarms for them. An unchanged list is a no-op. */
+  setReminders?: (json: string) => void;
   /** 1.10+: JSON array of crash reports saved since the last call (deleted once taken). */
   takeCrashReports?: () => string;
   /** 1.9+: pause/resume the native queue in place; false when no queue is loaded. */
@@ -147,6 +150,22 @@ export function nativeSetPrayerLocation(location: NativePrayerLocation): void {
     bridge()?.setPrayerLocation?.(JSON.stringify(location));
   } catch {
     /* older APKs lack the method; alarms then rely on the page re-scheduling them */
+  }
+}
+
+/** True when the APK schedules reminders itself (1.10+). */
+export function nativeRemindersSupported(): boolean {
+  return typeof bridge()?.setReminders === "function";
+}
+
+export function nativeSetReminders(specs: unknown[]): boolean {
+  const b = bridge();
+  if (typeof b?.setReminders !== "function") return false;
+  try {
+    b.setReminders(JSON.stringify(specs));
+    return true;
+  } catch {
+    return false;
   }
 }
 

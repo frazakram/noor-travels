@@ -280,6 +280,9 @@ export default function AdhkarPage() {
   useEffect(() => {
     setProgress(loadDhikrProgress());
     setBookmarks(loadDhikrBookmarks());
+    // Reminders open /adhkar?c=morning|evening (lib/reminders.ts).
+    const wanted = new URLSearchParams(window.location.search).get("c");
+    if (wanted === "morning" || wanted === "evening" || wanted === "night") setCategory(wanted);
     setStatus("loading");
     // no-store: an earlier empty seed response was Cache-Control'd for 1h and
     // sticky-served "No results" even after Postgres was populated.

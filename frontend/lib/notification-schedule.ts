@@ -1,12 +1,16 @@
 "use client";
 
+import { t, type Lang } from "@/lib/i18n";
 import {
   isNativeApp,
+  nativeRemindersSupported,
   nativeScheduleHadithNotification,
   nativeSchedulePrayerAlarm,
   nativeSchedulePrayerAlarmTz,
+  nativeSetReminders,
 } from "@/lib/native-bridge";
 import { loadNotificationPrefs, saveNotificationPrefs, type NotificationPrefs } from "@/lib/notification-prefs";
+import { REMINDERS, appliesOn, nativeSpecs, reminderTime, titleKey } from "@/lib/reminders";
 import { msUntilTime, type PrayerId } from "@/lib/salah";
 
 const NATIVE_PRAYER: Record<PrayerId, string> = {
@@ -143,6 +147,7 @@ function scheduleNamedDaily(
 }
 
 export function scheduleLearnReminder(enabled: boolean, hour: number, minute: number): void {
+  if (nativeRemindersSupported()) return; // armed natively with the other reminders
   scheduleNamedDaily(
     "noor-learn-timer",
     enabled,
@@ -159,6 +164,7 @@ export function scheduleLearnReminder(enabled: boolean, hour: number, minute: nu
 }
 
 export function scheduleGratitudeReminder(enabled: boolean, hour: number, minute: number): void {
+  if (nativeRemindersSupported()) return; // armed natively with the other reminders
   scheduleNamedDaily(
     "noor-gratitude-timer",
     enabled,
@@ -178,6 +184,7 @@ export function applyAllNotificationSchedules(
   prefs: NotificationPrefs,
   prayerStarts: Partial<Record<PrayerId, string>>,
   timezone?: string,
+  hijriMonth?: number,
 ): void {
   (Object.keys(prefs.adhan) as PrayerId[]).forEach((id) => {
     const start = prayerStarts[id];
@@ -186,6 +193,68 @@ export function applyAllNotificationSchedules(
   scheduleHadithDaily(prefs.hadithDaily, prefs.hadithHour, prefs.hadithMinute);
   scheduleLearnReminder(prefs.learnQuranDaily, prefs.learnHour, prefs.learnMinute);
   scheduleGratitudeReminder(prefs.gratitudeDaily, prefs.gratitudeHour, prefs.gratitudeMinute);
+  applyReminders(prefs, { starts: prayerStarts, timezone, hijriMonth });
+}
+
+function currentLang(): Lang {
+  try {
+    const saved = localStorage.getItem("noor-lang");
+    return saved === "ur" || saved === "hi" ? saved : "en";
+  } catch {
+    return "en";
+  }
+}
+
+type ReminderDay = { starts: Partial<Record<PrayerId, string>>; timezone?: string; hijriMonth?: number };
+
+/**
+ * Hands the reminders to the APK (1.10+), which arms real alarms from its own prayer times; on
+ * the website, arms tab timers for the next occurrence (they only fire while a tab is open).
+ * Older APKs can't schedule them: the panel says so instead.
+ */
+export function applyReminders(prefs: NotificationPrefs, day: ReminderDay, lang: Lang = currentLang()): void {
+  if (typeof window === "undefined") return;
+  if (isNativeApp()) {
+    nativeSetReminders(
+      nativeSpecs(
+        prefs.reminders,
+        {
+          learn: prefs.learnQuranDaily,
+          learnHour: prefs.learnHour,
+          learnMinute: prefs.learnMinute,
+          gratitude: prefs.gratitudeDaily,
+          gratitudeHour: prefs.gratitudeHour,
+          gratitudeMinute: prefs.gratitudeMinute,
+        },
+        (key) => t(lang, key as Parameters<typeof t>[1]),
+      ),
+    );
+    return;
+  }
+  const timers = window as unknown as Record<string, number>;
+  for (const def of REMINDERS) {
+    const key = `noor-reminder-timer-${def.id}`;
+    if (timers[key]) window.clearTimeout(timers[key]);
+    delete timers[key];
+    if (!prefs.reminders[def.id]) continue;
+    const at = reminderTime(def, day.starts);
+    if (!at) continue;
+    const tz = day.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const ms = msUntilTime(at, tz);
+    const fireDay = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(new Date(Date.now() + ms));
+    const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(fireDay);
+    if (!appliesOn(def.days, weekday, day.hijriMonth)) continue;
+    timers[key] = window.setTimeout(() => {
+      delete timers[key];
+      if ("Notification" in window && Notification.permission === "granted" && loadNotificationPrefs().reminders[def.id]) {
+        new Notification(t(lang, titleKey(def.id) as Parameters<typeof t>[1]), {
+          body: t(lang, `${titleKey(def.id)}Body` as Parameters<typeof t>[1]),
+          icon: "/logo-sm.png",
+          tag: `reminder-${def.id}`,
+        });
+      }
+    }, ms);
+  }
 }
 
 export function updateNotificationPrefs(

@@ -86,7 +86,7 @@ export function NotificationSettings({ times }: Props) {
     times.prayers.forEach((p) => {
       starts[p.id] = p.start;
     });
-    applyAllNotificationSchedules(prefs, starts, times.timezone);
+    applyAllNotificationSchedules(prefs, starts, times.timezone, times.hijri?.month?.number);
   }, [times, prefs]);
 
   const prayerStarts: Partial<Record<PrayerId, string>> = {};

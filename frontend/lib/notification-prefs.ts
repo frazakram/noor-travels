@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_REMINDERS, type ReminderId } from "@/lib/reminders";
 import type { PrayerId } from "@/lib/salah";
 
 export type NotificationPrefs = {
@@ -17,6 +18,8 @@ export type NotificationPrefs = {
   gratitudeDaily: boolean;
   gratitudeHour: number;
   gratitudeMinute: number;
+  /** Adhkar, Friday and Ramadan reminders (lib/reminders.ts). */
+  reminders: Record<ReminderId, boolean>;
 };
 
 const KEY = "noor-notification-prefs";
@@ -33,6 +36,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   gratitudeDaily: false,
   gratitudeHour: 20,
   gratitudeMinute: 0,
+  reminders: DEFAULT_REMINDERS,
 };
 
 const DEFAULT = DEFAULT_NOTIFICATION_PREFS;
@@ -58,6 +62,9 @@ export function loadNotificationPrefs(): NotificationPrefs {
       gratitudeMinute: Number.isInteger(v.gratitudeMinute)
         ? v.gratitudeMinute
         : DEFAULT.gratitudeMinute,
+      reminders: Object.fromEntries(
+        (Object.keys(DEFAULT_REMINDERS) as ReminderId[]).map((id) => [id, v.reminders?.[id] === true]),
+      ) as Record<ReminderId, boolean>,
     };
   } catch {
     return DEFAULT;
