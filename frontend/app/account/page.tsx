@@ -11,16 +11,19 @@ import {
   mergeProgress,
   pullRemoteProgress,
   pushRemoteProgress,
+  requestPasswordReset,
   signup,
   type AuthUser,
 } from "@/lib/auth";
 import { loadProgress, saveProgress } from "@/lib/learn-quran";
 import { t } from "@/lib/i18n";
+import { looksLikeEmail } from "@/lib/password-reset";
 
 export default function AccountPage() {
   const { lang } = useLang();
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
+  const [forgotSent, setForgotSent] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -66,6 +69,25 @@ export default function AccountPage() {
       await syncAfterAuth();
     } catch (err) {
       setError(err instanceof Error ? err.message : t(lang, "errorTryAgain"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitForgot(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (!looksLikeEmail(email)) {
+      setError(t(lang, "authEmail"));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await requestPasswordReset(email);
+      setForgotSent(true);
+    } catch {
+      setError(t(lang, "errorTryAgain"));
     } finally {
       setBusy(false);
     }
@@ -155,6 +177,52 @@ export default function AccountPage() {
     );
   }
 
+  if (mode === "forgot") {
+    return (
+      <div className="mx-auto max-w-md space-y-5">
+        <header>
+          <h1 className="text-2xl font-bold text-heading">{t(lang, "authForgotTitle")}</h1>
+          <p className="mt-1 text-sm text-muted">{t(lang, "authForgotIntro")}</p>
+        </header>
+        <form onSubmit={submitForgot} className="card space-y-3" noValidate>
+          <label htmlFor="forgot-email" className="sr-only">
+            {t(lang, "authEmail")}
+          </label>
+          <input
+            id="forgot-email"
+            className="input"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder={t(lang, "authEmail")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby="forgot-status"
+          />
+          <div id="forgot-status" role="status" aria-live="polite">
+            {forgotSent && <p className="text-sm text-body">{t(lang, "authForgotSent")}</p>}
+            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          </div>
+          <button type="submit" disabled={busy || forgotSent} className="btn-primary w-full disabled:opacity-60">
+            {busy ? "…" : t(lang, "authForgotSend")}
+          </button>
+        </form>
+        <button
+          type="button"
+          onClick={() => {
+            setMode("login");
+            setError("");
+            setForgotSent(false);
+          }}
+          className="w-full text-center text-sm text-accent hover:underline"
+        >
+          {t(lang, "authBackToLogin")}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-md space-y-5">
       <header>
@@ -198,10 +266,27 @@ export default function AccountPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
         <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">
           {busy ? "…" : mode === "login" ? t(lang, "authLogin") : t(lang, "authSignup")}
         </button>
+        {mode === "login" && (
+          <button
+            type="button"
+            onClick={() => {
+              setMode("forgot");
+              setError("");
+              setForgotSent(false);
+            }}
+            className="w-full text-center text-sm text-accent hover:underline"
+          >
+            {t(lang, "authForgot")}
+          </button>
+        )}
       </form>
 
       <button

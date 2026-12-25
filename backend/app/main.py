@@ -8,7 +8,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.api import adhkar, auth, chats, duas, hadith, khutba, quran, quran_audio, rag, recite, salah, sync, telemetry, tts, zakat
+from app.api import adhkar, auth, chats, duas, hadith, khutba, places, quran, quran_audio, rag, recite, salah, sync, telemetry, tts, zakat
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.core.logging_setup import configure_logging
@@ -31,8 +31,10 @@ elif _provider == "openai" and not settings.openai_api_key.strip():
 
 if settings.postgres_url.strip() and not settings.auth_secret.strip():
     logger.warning(
-        "AUTH_SECRET is not set — login tokens are signed with a key derived from POSTGRES_URL, "
-        "so rotating the database password signs every user out. Set AUTH_SECRET.",
+        "AUTH_SECRET is not set: login tokens are signed with a key derived from POSTGRES_URL, so "
+        "changing the database password or URL invalidates every login session. Set AUTH_SECRET in "
+        "the Vercel env vars to a long random string. Do it knowingly: the first time you set it, "
+        "existing sessions are signed out once, and after that rotating the DB is safe.",
         extra={"event": "config_warning"},
     )
 
@@ -93,6 +95,7 @@ app.include_router(khutba.router, prefix="/api/khutba", tags=["khutba"])
 app.include_router(recite.router, prefix="/api/recite", tags=["recite"])
 app.include_router(salah.router, prefix="/api/salah", tags=["salah"])
 app.include_router(zakat.router, prefix="/api/zakat", tags=["zakat"])
+app.include_router(places.router, prefix="/api/places", tags=["places"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(chats.router, prefix="/api/chats", tags=["chats"])
 app.include_router(telemetry.router, prefix="/api/telemetry", tags=["telemetry"])

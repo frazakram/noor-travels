@@ -20,6 +20,8 @@ dependencies = [
     "rapidfuzz==3.14.5",
     # Per-IP rate limiting on endpoints that call a paid external API.
     "slowapi==0.1.10",
+    # Shared rate-limit store (Upstash Redis); imported lazily, optional at runtime.
+    "redis==8.2.1",
     # Khutba PDF export. uharfbuzz shapes Arabic/Urdu for fpdf2; without it the
     # script renders as disconnected glyphs in reverse order.
     "fpdf2==2.8.8",

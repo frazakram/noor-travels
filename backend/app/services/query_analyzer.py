@@ -96,6 +96,12 @@ Rules:
   expect and write it in the translation's style: kindness to animals -> "A man gave water to a thirsty
   dog and Allah forgave him"; missed prayer -> "If anyone forgets a prayer he should pray it when he
   remembers it". These only steer the search: the answer is built from what is actually retrieved.
+- Modern things the sources never mention (an app, a phone, the internet, a card payment): do not search for the
+  thing, search for the timeless conduct the sources do teach that applies to it, one concept per kind of conduct
+  (buying online -> ["sale", "trade", "deceive"]; a rule about speech -> ["gossip", "lie", "slander"]), and write the
+  phrases as the verse or hadith on that conduct reads.
+- Every concept must be necessary: a source that lacks it would not answer the question. Do not add a loosely
+  related virtue (kindness, mercy, patience) just to fill the list; two sharp concepts beat three vague ones.
 - Concept words: the topic itself, not the question's framing. Drop words like written, mentioned, where, allowed, Islam, say.
 - Use root/base forms (backbite, forget, sleep, combine), not inflections (backbiting, forgotten, slept).
 - Skip generic words (brother, people, good, Allah, prayer) unless they ARE the topic; distinctive words find the right text.

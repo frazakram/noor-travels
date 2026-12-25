@@ -31,6 +31,10 @@ MAX_PUSH_ITEMS = 2000
 MAX_DOC_BYTES = 1024 * 1024
 MAX_ID_LEN = 120
 TOMBSTONE_DAYS = 180
+# Item timestamps come from device clocks. One set far ahead would win every conflict forever, so
+# merging treats any `t` beyond now + this tolerance as now + this tolerance. Keep it equal to
+# MAX_CLOCK_SKEW_MS in frontend/lib/progress-sync-core.ts (the client merge applies the same clamp).
+MAX_CLOCK_SKEW_MS = 5 * 60 * 1000
 
 
 class SyncItem(BaseModel):
@@ -45,13 +49,16 @@ class SyncPush(BaseModel):
 
 def merge(*docs: dict, now_ms: int | None = None) -> dict:
     """Per item, the larger `t` wins; on a tie a deletion wins (an edit and a delete in the same
-    millisecond must not resurrect the item). Tombstones older than TOMBSTONE_DAYS are dropped,
-    and past MAX_ITEMS the oldest items go."""
+    millisecond must not resurrect the item). `t` is first clamped to now + MAX_CLOCK_SKEW_MS.
+    Tombstones older than TOMBSTONE_DAYS are dropped, and past MAX_ITEMS the oldest items go."""
     now_ms = now_ms if now_ms is not None else int(time.time() * 1000)
     cutoff = now_ms - TOMBSTONE_DAYS * 86_400_000
+    ceiling = now_ms + MAX_CLOCK_SKEW_MS
     out: dict[str, dict] = {}
     for doc in docs:
         for key, item in (doc.get("items") or {}).items():
+            if item["t"] > ceiling:
+                item = {**item, "t": ceiling}
             cur = out.get(key)
             if cur is None or item["t"] > cur["t"] or (item["t"] == cur["t"] and item.get("d") and not cur.get("d")):
                 out[key] = item
@@ -101,19 +108,31 @@ def push(request: Request, namespace: str, body: SyncPush, authorization: str | 
     incoming = {"items": {k: v.model_dump(exclude_none=True) for k, v in body.items.items()}}
     with get_cursor() as cur:
         lock = "" if use_sqlite() else " FOR UPDATE"  # two devices pushing at once must not overwrite each other
-        cur.execute(f"SELECT rev, doc FROM user_sync_docs WHERE user_id = %s AND namespace = %s{lock}", (user_id, namespace))
-        row = cur.fetchone()
-        base = row["rev"] if row else 0
-        merged = merge(json.loads(row["doc"]) if row else {"items": {}}, incoming)
-        raw = json.dumps(merged, ensure_ascii=False, separators=(",", ":"))
-        if len(raw.encode("utf-8")) > MAX_DOC_BYTES:
-            raise HTTPException(413, "Sync document too large")
-        now = "CURRENT_TIMESTAMP" if use_sqlite() else "NOW()"
-        if row:
+        # FOR UPDATE cannot lock a row that does not exist yet, so on a namespace's very first push
+        # two devices can both see "no row". The insert is therefore ON CONFLICT DO NOTHING: the
+        # loser gets nothing back, loops, and now finds (and locks) the winner's row to merge into.
+        for _ in range(3):
+            cur.execute(f"SELECT rev, doc FROM user_sync_docs WHERE user_id = %s AND namespace = %s{lock}", (user_id, namespace))
+            row = cur.fetchone()
+            base = row["rev"] if row else 0
+            merged = merge(json.loads(row["doc"]) if row else {"items": {}}, incoming)
+            raw = json.dumps(merged, ensure_ascii=False, separators=(",", ":"))
+            if len(raw.encode("utf-8")) > MAX_DOC_BYTES:
+                raise HTTPException(413, "Sync document too large")
+            if row:
+                now = "CURRENT_TIMESTAMP" if use_sqlite() else "NOW()"
+                cur.execute(
+                    f"UPDATE user_sync_docs SET doc = %s, rev = rev + 1, updated_at = {now} WHERE user_id = %s AND namespace = %s",
+                    (raw, user_id, namespace),
+                )
+                break
             cur.execute(
-                f"UPDATE user_sync_docs SET doc = %s, rev = rev + 1, updated_at = {now} WHERE user_id = %s AND namespace = %s",
-                (raw, user_id, namespace),
+                "INSERT INTO user_sync_docs (user_id, namespace, doc, rev) VALUES (%s, %s, %s, 1)"
+                " ON CONFLICT (user_id, namespace) DO NOTHING RETURNING rev",
+                (user_id, namespace, raw),
             )
+            if cur.fetchone():
+                break
         else:
-            cur.execute("INSERT INTO user_sync_docs (user_id, namespace, doc, rev) VALUES (%s, %s, %s, 1)", (user_id, namespace, raw))
+            raise HTTPException(503, "Sync is busy, please retry")
     return {"base": base, "rev": base + 1}

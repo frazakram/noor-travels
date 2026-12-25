@@ -8,7 +8,7 @@ from typing import Any, Callable
 from openai import APIError, OpenAI
 
 from app.core.config import get_settings
-from app.services.answer_validator import validate_answer
+from app.services.answer_validator import concept_coverage, validate_answer
 from app.services.cache import get_cached, make_cache_key, set_cached
 from app.services.hybrid_retriever import rerank
 from app.services.retrieval import format_short_answer, retrieve_for_question
@@ -340,13 +340,18 @@ def _is_quota_or_auth_error(exc: APIError) -> bool:
     return code in ("insufficient_quota", "rate_limit_exceeded", "invalid_api_key") or "quota" in body
 
 
-def _public_analysis(analysis: dict) -> dict:
-    return {
+def _public_analysis(analysis: dict, chunks: list[dict] | None = None) -> dict:
+    out = {
         "intent": analysis.get("intent", ""),
         "detected_language": analysis.get("detected_language", ""),
         "sources_searched": analysis.get("source_filter", []),
         "themes": analysis.get("themes", []),
     }
+    # How many of the model's ideas for this question the sources mention (answer_validator reads it).
+    coverage = concept_coverage(analysis.get("llm_concepts"), [c.get("content", "") for c in chunks or []])
+    if coverage:
+        out["concept_coverage"] = coverage
+    return out
 
 
 def _apply_validation(question: str, result: dict[str, Any]) -> dict[str, Any]:
@@ -530,6 +535,22 @@ def _is_generic_pointer(answer: str) -> bool:
     )
 
 
+
+def _theme_source_texts(themes: list[str]) -> list[str]:
+    """Text of the verses and hadith a curated theme summary is built on."""
+    from app.services.keyword_search import _fetch_ayah_chunks, _fetch_hadith_by_refs
+    from app.services.query_expansion import _CLUSTER_BY_ID
+
+    keys: list[str] = []
+    refs: list[str] = []
+    for theme in themes:
+        cluster = _CLUSTER_BY_ID.get(theme) or {}
+        keys.extend(cluster.get("verse_keys") or [])
+        refs.extend(cluster.get("hadith_refs") or [])
+    pinned = _fetch_ayah_chunks(list(dict.fromkeys(keys))) + _fetch_hadith_by_refs(list(dict.fromkeys(refs)))
+    return [c.get("content", "") for c in pinned]
+
+
 def _try_fast_local_answer(
     question: str,
     standalone: str,
@@ -555,7 +576,18 @@ def _try_fast_local_answer(
 
     # Only hand-written answers skip the LLM: structured surah/verse answers and curated
     # theme summaries. Anything else is a raw snippet dump, which the LLM does far better.
-    if intent in STRUCTURED_INTENTS or get_theme_summary(themes, out_lang):
+    if intent in STRUCTURED_INTENTS:
+        confidence = "high"
+    elif get_theme_summary(themes, out_lang):
+        # A curated summary answers a whole theme and is chosen by a regex. If the model read the
+        # question as something narrower ("what invalidates the fast", "قصر نماز") and the sources
+        # that summary rests on don't mention every idea the question needs, the summary would
+        # answer a different question: the model writes from the retrieved sources instead.
+        concepts = merged_analysis.get("llm_concepts")
+        if concepts:
+            coverage = concept_coverage(concepts, _theme_source_texts(themes))
+            if coverage and coverage["covered"] < coverage["total"]:
+                return None
         confidence = "high"
     else:
         return None
@@ -566,7 +598,7 @@ def _try_fast_local_answer(
         "citations": [_ref_from_chunk(c) for c in chunks[:4]],
         "confidence": confidence,
         "sources": _chunk_sources(chunks),
-        "analysis": _public_analysis(merged_analysis),
+        "analysis": _public_analysis(merged_analysis, chunks),
         "from_cache": False,
         "mode": f"{mode}_local",
     }
@@ -697,7 +729,7 @@ def _chat_with_openai(
         "citations": citations,
         "confidence": "low" if refused else parsed.get("confidence", "medium"),
         "sources": _chunk_sources(chunks),
-        "analysis": _public_analysis(analysis),
+        "analysis": _public_analysis(analysis, chunks[:6]),
         "from_cache": False,
         "mode": mode,
         # The model that actually answered: differs from GROQ_CHAT_MODEL when it fell back.

@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     # Signs auth tokens. Set AUTH_SECRET in prod; the fallback derives a
     # stable secret from the DB URL so tokens survive cold starts either way.
     auth_secret: str = ""
+    # Password-reset email (Resend HTTP API). Without a key nothing is sent and the attempt is logged.
+    resend_api_key: str = ""
+    mail_from: str = "Noor Safar <onboarding@resend.dev>"
+    # Public site URL used in emailed reset links: <frontend_url>/account/reset?token=...
+    frontend_url: str = "http://localhost:3000"
+    # Shared rate-limit store, e.g. rediss://default:<token>@<host>.upstash.io:6379.
+    # Empty = per-instance in-memory counters (local dev, tests).
+    rate_limit_storage_url: str = ""
 
     # Chat: "local" (free template), "groq" (free LLM), or "openai" (paid LLM)
     chat_provider: str = "local"

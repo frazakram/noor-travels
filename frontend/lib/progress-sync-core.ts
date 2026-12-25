@@ -29,6 +29,8 @@ export type Namespace = (typeof NAMESPACES)[number];
 const DAY_MS = 86_400_000;
 export const TOMBSTONE_MS = 180 * DAY_MS;
 export const MAX_ITEMS = 5000;
+/** Device clocks differ; a `t` beyond now + this counts as now + this. Same value as MAX_CLOCK_SKEW_MS in backend/app/api/sync.py. */
+export const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 /** JSON with sorted keys and no undefined fields, so equal values compare equal. */
 export function canon(value: unknown): string {
@@ -41,11 +43,13 @@ export function canon(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canon(obj[k])}`).join(",")}}`;
 }
 
-/** Newest `t` wins per item; a deletion wins a tie; old tombstones and items past MAX_ITEMS go. */
+/** Newest `t` wins per item (after clamping `t` to now + MAX_CLOCK_SKEW_MS); a deletion wins a tie; old tombstones and items past MAX_ITEMS go. */
 export function mergeItems(docs: SyncItems[], nowMs: number): SyncItems {
   const out: SyncItems = {};
+  const ceiling = nowMs + MAX_CLOCK_SKEW_MS;
   for (const doc of docs) {
-    for (const [key, item] of Object.entries(doc ?? {})) {
+    for (const [key, raw] of Object.entries(doc ?? {})) {
+      const item = raw.t > ceiling ? { ...raw, t: ceiling } : raw;
       const cur = out[key];
       if (!cur || item.t > cur.t || (item.t === cur.t && item.d && !cur.d)) out[key] = item;
     }

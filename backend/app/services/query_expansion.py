@@ -997,8 +997,16 @@ def infer_source_filter(question: str) -> list[str]:
 def build_analysis(question: str, lang: str, base_terms: list[str]) -> dict[str, Any]:
     themes = match_themes(question)
     terms = expand_query(question, base_terms)
+    # Words a theme adds (travel -> safety, vehicle, home) describe the theme's own pinned sources,
+    # e.g. its duas. They are weaker evidence than the words the user wrote, and ranking treats
+    # them so: a hadith that only repeats generic theme words must not outrank one that covers
+    # the question's own ideas.
+    own = {t.lower() for t in base_terms}
+    own.update(b.lower() for t in base_terms for b in TERM_BRIDGES.get(t.lower(), []))
+    supporting = list(dict.fromkeys(t for c in themes for t in c["terms"] if t.lower() not in own))
     return {
         "search_terms": terms,
+        "supporting_terms": supporting,
         "source_filter": infer_source_filter(question),
         "dua_categories": infer_dua_categories(question),
         "verse_keys": infer_verse_keys(question),

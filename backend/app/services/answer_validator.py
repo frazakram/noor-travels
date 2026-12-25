@@ -1,39 +1,18 @@
-"""Rule-based answer validation — no LLM cost, runs on every chat response."""
+"""Rule-based answer validation — no LLM cost, runs on every chat response.
+
+Every check here is structural: it compares the answer with the sources it was built from and with
+the ideas the rewrite model extracted from the question. None depends on what the question is
+about. (An earlier version kept per-theme word lists such as "fitrah must mention dates"; those
+only ever covered a handful of topics and silently changed confidence for them.)
+"""
 from __future__ import annotations
 
 import re
 from typing import Any
 
-from app.services.query_expansion import match_themes, theme_priority
+from app.services.query_expansion import _stem, match_themes, theme_priority
 
-# Per-theme checks: answer (+ sources) must align with the user's intent.
-THEME_VALIDATION: dict[str, dict[str, list[str]]] = {
-    "fitrah": {
-        "must_contain_any": ["fitr", "sa'", "sa ", "dates", "barley", "1451", "eid", "فطر"],
-        "must_not_contain_any": ["fasting is ordained", "taqwa (god-consciousness)", "ar-razzaq"],
-    },
-    "zakat_rate": {
-        "must_contain_any": ["2.5", "fortieth", "zakat", "zakah", "1405", "nisab", "چالیس"],
-        "must_not_contain_any": ["fasting is ordained", "ar-razzaq", "taqwa (god-consciousness)"],
-    },
-    "ramadan": {
-        "must_contain_any": ["fast", "ramadan", "taqwa", "روزہ", "रमज़ान"],
-        "must_not_contain_any": [],
-    },
-    "travel": {
-        "must_contain_any": ["travel", "journey", "safar", "سفر"],
-        "must_not_contain_any": [],
-    },
-    "sleep": {
-        "must_contain_any": ["mulk", "ikhlas", "kursi", "sleep", "falaq", "nas"],
-        "must_not_contain_any": ["revelation period", "medinan"],
-    },
-    "study": {
-        "must_contain_any": ["knowledge", "learn", "20:114", "علم"],
-        "must_not_contain_any": ["travel dua", "journey safety"],
-    },
-}
-
+# An answer that asks "how much / how many" must stand on a quoted source, not on a summary alone.
 QUESTION_TYPE_RULES: list[dict[str, Any]] = [
     {
         "pattern": r"how\s+much|percentage|percent|what\s+rate|how\s+many",
@@ -42,12 +21,61 @@ QUESTION_TYPE_RULES: list[dict[str, Any]] = [
     },
 ]
 
+# Fewer than this share of the question's ideas found in the sources: they are about something else.
+MIN_CONCEPT_COVERAGE = 0.5
+LOW_SOURCE_SCORE = 0.25
 
-def _combined_text(answer: str, sources: list[dict], citations: list[str]) -> str:
-    parts = [answer or ""]
-    parts.extend(s.get("snippet", "") for s in sources)
-    parts.extend(citations)
-    return " ".join(parts).lower()
+_BRACKETED = re.compile(r"\[([^\]\n]{2,80})\]")
+_REF_NUMBER = re.compile(r"\d+(?::\d+)?")
+
+
+def _is_refusal(answer: str) -> bool:
+    # Imported here: rag_service imports this module.
+    from app.services.rag_service import _is_refusal_answer
+
+    return _is_refusal_answer(answer)
+
+
+def _concept_root(word: str) -> str:
+    """A prefix that survives inflection: backbite/backbiting -> backbit, forget/forgets -> forget."""
+    root = _stem(word) or word.lower()
+    if len(root) > 4 and root.endswith("e"):
+        root = root[:-1]
+    return root
+
+
+def concept_coverage(concepts: list[list[str]] | None, texts: list[str]) -> dict[str, int] | None:
+    """How many of the question's ideas the sources mention, using the rewrite's concept groups
+    (each group is alternative words for one idea; any one covers it). None without concepts."""
+    groups = [[w for w in group if isinstance(w, str) and w.strip()] for group in (concepts or [])]
+    groups = [g for g in groups if g]
+    if not groups:
+        return None
+    haystack = " ".join(texts).lower()
+    covered = sum(1 for group in groups if any(_concept_root(w) in haystack for w in group))
+    return {"covered": covered, "total": len(groups)}
+
+
+def _ref_key(ref: str) -> tuple[str, str]:
+    """('quran', '2:255') for 'Quran 2:255', ('sahih', '431') for 'Sahih al-Bukhari 431'; the
+    source family plus the number, so formatting differences ('[Quran 2:255]') do not matter."""
+    text = ref.strip().strip("[]").lower()
+    numbers = _REF_NUMBER.findall(text)
+    family = re.match(r"[a-z]+", text)
+    return (family.group(0) if family else "", numbers[0] if numbers else "")
+
+
+def _resolves(cited: str, source_keys: set[tuple[str, str]], source_refs: list[str]) -> bool:
+    key = _ref_key(cited)
+    if key[1]:
+        return key in source_keys
+    text = cited.strip().strip("[]").lower()
+    return any(text in ref or ref in text for ref in source_refs)
+
+
+def _answer_citations(answer: str) -> list[str]:
+    """Bracketed references the answer text itself makes ('[Quran 2:255]'); other brackets are ignored."""
+    return [m for m in _BRACKETED.findall(answer or "") if _REF_NUMBER.search(m) and re.match(r"\s*[A-Za-z]", m)]
 
 
 def validate_answer(
@@ -57,58 +85,48 @@ def validate_answer(
     analysis: dict[str, Any],
     citations: list[str] | None = None,
 ) -> dict[str, Any]:
-    """
-    Returns {valid, issues, confidence, suggested_notice}.
-    Uses theme priority so fitrah beats ramadan when both match.
-    """
+    """Returns {valid, issues, confidence, suggested_notice, themes_checked}."""
     citations = citations or []
     themes = analysis.get("themes") or [t["id"] for t in match_themes(question)]
     themes = sorted(themes, key=theme_priority, reverse=True)
-    combined = _combined_text(answer, sources, citations)
     issues: list[str] = []
+    refused = _is_refusal(answer or "")
 
     if not answer or len(answer.strip()) < 20:
         issues.append("answer_too_short")
 
-    if not sources and "could not find" not in (answer or "").lower():
+    if not sources and not refused:
         issues.append("no_sources")
 
     top_score = max((float(s.get("score", 0)) for s in sources), default=0.0)
-    if sources and top_score < 0.25:
+    if sources and not refused and top_score < LOW_SOURCE_SCORE:
         issues.append("low_source_score")
 
-    for theme_id in themes[:2]:
-        rules = THEME_VALIDATION.get(theme_id)
-        if not rules:
-            continue
-        must = rules.get("must_contain_any") or []
-        must_not = rules.get("must_not_contain_any") or []
-        if must and not any(m.lower() in combined for m in must):
-            issues.append(f"theme_{theme_id}_missing_keywords")
-        if must_not and any(m.lower() in combined for m in must_not):
-            issues.append(f"theme_{theme_id}_wrong_topic")
+    if refused:
+        # A refusal that still lists citations contradicts itself.
+        if citations:
+            issues.append("refusal_with_citations")
+    else:
+        source_refs = [str(s.get("ref", "")).lower() for s in sources]
+        source_keys = {_ref_key(r) for r in source_refs}
+        # Every reference the answer or its citation list names must be one of the retrieved sources.
+        named = [*citations, *_answer_citations(answer)]
+        if sources and any(not _resolves(c, source_keys, source_refs) for c in named):
+            issues.append("citation_not_in_sources")
+        if sources and len((answer or "").strip()) >= 20 and not citations:
+            issues.append("missing_citations")
+
+        coverage = analysis.get("concept_coverage")
+        if isinstance(coverage, dict) and coverage.get("total"):
+            if coverage.get("covered", 0) / coverage["total"] < MIN_CONCEPT_COVERAGE:
+                issues.append("sources_miss_concepts")
 
     for rule in QUESTION_TYPE_RULES:
         if re.search(rule["pattern"], question, re.I):
             types = {s.get("type", "") for s in sources}
             needed = rule.get("must_have_source_types") or []
-            if needed and not any(t in types for t in needed):
+            if sources and needed and not any(t in types for t in needed) and not refused:
                 issues.append(rule["hint"])
-
-    # Answer should reference at least one retrieved source ref when making claims
-    if sources and answer and "see the sources" not in answer.lower():
-        refs = " ".join(s.get("ref", "") for s in sources).lower()
-        nums_in_answer = set(re.findall(r"\d+:\d+|\d{3,4}", answer.lower()))
-        has_ref_overlap = any(
-            ref_part in combined
-            for ref in sources
-            for ref_part in ref.get("ref", "").lower().split()
-            if len(ref_part) > 3
-        )
-        if nums_in_answer and not has_ref_overlap:
-            cited_nums = set(re.findall(r"\d+:\d+|\d{3,4}", refs))
-            if nums_in_answer - cited_nums:
-                issues.append("uncited_numbers")
 
     valid = len(issues) == 0
     if valid:

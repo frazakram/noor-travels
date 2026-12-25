@@ -41,6 +41,22 @@ class MergeTest(unittest.TestCase):
         self.assertNotIn("0", items)
         self.assertIn(str(sync.MAX_ITEMS + 4), items)
 
+    def test_a_far_future_timestamp_is_clamped_so_it_cannot_win_forever(self):
+        now = 10 * DAY
+        skew = sync.MAX_CLOCK_SKEW_MS
+        wrong_clock = {"items": {"x": {"v": "future", "t": now + 365 * DAY}}}
+        merged = sync.merge(wrong_clock, now_ms=now)["items"]["x"]
+        self.assertEqual(merged, {"v": "future", "t": now + skew})
+        # once real time passes the clamped value, a genuine edit beats it (the stored item is the clamped one)
+        later_now = now + 2 * skew
+        real = {"items": {"x": {"v": "real", "t": now + skew + 1}}}
+        self.assertEqual(sync.merge(merged_doc := {"items": {"x": merged}}, real, now_ms=later_now)["items"]["x"]["v"], "real")
+        self.assertEqual(sync.merge(real, merged_doc, now_ms=later_now)["items"]["x"]["v"], "real")
+        # within the tolerance nothing changes; the inputs are not mutated
+        near = {"items": {"x": {"v": 1, "t": now + skew}}}
+        self.assertEqual(sync.merge(near, now_ms=now)["items"]["x"]["t"], now + skew)
+        self.assertEqual(wrong_clock["items"]["x"]["t"], now + 365 * DAY)
+
     def test_parse_revs_ignores_junk(self):
         self.assertEqual(sync.parse_revs("hifz:3,quran-bookmarks:12,nope:1,hifz-x,salah-streak:-1"), {"hifz": 3, "quran-bookmarks": 12})
 
@@ -64,7 +80,7 @@ class SyncApiTest(unittest.TestCase):
             finally:
                 conn.close()
 
-        self.patches = [mock.patch.object(sync, "get_cursor", cursor), mock.patch.object(sync, "use_sqlite", return_value=True)]
+        self.patches = [mock.patch.object(sync, "get_cursor", cursor), mock.patch.object(auth, "_current_token_version", return_value=0), mock.patch.object(sync, "use_sqlite", return_value=True)]
         for p in self.patches:
             p.start()
         self.client = TestClient(app)
@@ -93,6 +109,41 @@ class SyncApiTest(unittest.TestCase):
         ns = self.pull()["quran-bookmarks"]
         self.assertEqual(ns["rev"], 3)
         self.assertEqual(ns["items"], {"2:255": {"t": t + 2, "d": 1}, "36:1": {"v": {"n": 2}, "t": t + 1}})
+
+    def test_first_push_collision_merges_instead_of_failing(self):
+        """Two devices push a brand-new namespace at once: the second one's SELECT ran before the
+        first one's INSERT committed, so it saw no row. It must merge into the winner's row."""
+        t = int(time.time() * 1000)
+        self.put("hifz", {"a": {"v": 1, "t": t}})  # the device that won the race
+        real = sync.get_cursor
+        stale = {"left": 1}
+
+        @contextlib.contextmanager
+        def racing():
+            with real() as cur:
+                original = cur.fetchone
+
+                def fetchone():
+                    row = original()
+                    if stale["left"] and row is not None and "doc" in row:
+                        stale["left"] -= 1
+                        return None  # the loser's first SELECT: the winner's row isn't visible yet
+                    return row
+
+                cur.fetchone = fetchone
+                yield cur
+
+        with mock.patch.object(sync, "get_cursor", racing):
+            r = self.put("hifz", {"b": {"v": 2, "t": t + 1}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"base": 1, "rev": 2})
+        self.assertEqual(set(self.pull()["hifz"]["items"]), {"a", "b"})
+
+    def test_push_clamps_a_future_timestamp(self):
+        far = int(time.time() * 1000) + 365 * DAY
+        self.assertEqual(self.put("hifz", {"a": {"v": "x", "t": far}}).status_code, 200)
+        stored_t = self.pull()["hifz"]["items"]["a"]["t"]
+        self.assertLessEqual(stored_t, int(time.time() * 1000) + sync.MAX_CLOCK_SKEW_MS)
 
     def test_pull_skips_namespaces_the_device_already_has(self):
         self.put("hifz", {"a": {"v": 1, "t": 1}})

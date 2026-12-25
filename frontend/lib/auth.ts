@@ -83,6 +83,46 @@ export async function login(email: string, password: string): Promise<AuthUser> 
   return data.user;
 }
 
+/** The reset link is invalid or expired (any 4xx from the reset endpoint). */
+export class ResetLinkInvalidError extends Error {
+  constructor() {
+    super("reset link invalid");
+  }
+}
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+
+async function postAuth(path: string, body: unknown): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("network");
+  }
+}
+
+/** Asks for a reset email. The answer is the same whether or not the email has an account. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const res = await postAuth("/api/auth/forgot-password", { email: email.trim() });
+  // 4xx other than rate limiting would be a client bug; only a server-side or throttled failure is worth showing.
+  if (res.status === 429 || res.status >= 500) throw new Error("unavailable");
+}
+
+/** Sets a new password from an emailed token and signs the user in with the returned session. */
+export async function resetPassword(token: string, password: string): Promise<AuthUser> {
+  const res = await postAuth("/api/auth/reset-password", { token, password });
+  if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new ResetLinkInvalidError();
+  if (!res.ok) throw new Error("unavailable");
+  const data = (await res.json()) as AuthResponse;
+  saveAuth(data.token, data.user);
+  void import("@/lib/user-prefs").then(({ syncPrefsFromCloud }) => syncPrefsFromCloud());
+  return data.user;
+}
+
 export async function deleteAccount(password: string): Promise<void> {
   await api<{ deleted: boolean }>("/api/auth/delete-account", {
     method: "POST",

@@ -1,0 +1,1596 @@
+[
+ {
+  "q": "Can I shorten my prayers when I travel?",
+  "topic": "travel",
+  "lang": "en",
+  "verses": {
+   "4:101": "shorten"
+  },
+  "chapters": [
+   "Shortening the Prayers (At-Taqseer)"
+  ],
+  "id": "t001"
+ },
+ {
+  "q": "What dua should I recite when I start a journey?",
+  "topic": "travel",
+  "lang": "en",
+  "prefixes": [
+   "Dua travel"
+  ],
+  "verses": {
+   "43:13": "subjected"
+  },
+  "id": "t002"
+ },
+ {
+  "q": "Should I fast while travelling in Ramadan?",
+  "topic": "travel",
+  "lang": "en",
+  "verses": {
+   "2:184": "journey",
+   "2:185": "journey"
+  },
+  "chapters": [
+   "Fasting"
+  ],
+  "contains_any": [
+   "journey",
+   "travel"
+  ],
+  "id": "t003"
+ },
+ {
+  "q": "Can I pray on my mount or a vehicle while travelling?",
+  "topic": "travel",
+  "lang": "en",
+  "chapters": [
+   "Prayers (Salat)",
+   "Shortening the Prayers (At-Taqseer)",
+   "Times of the Prayers"
+  ],
+  "contains_any": [
+   " mount",
+   " ride",
+   "camel",
+   "vehicle"
+  ],
+  "id": "t004"
+ },
+ {
+  "q": "Can I combine Maghrib and Isha on a journey?",
+  "topic": "travel",
+  "lang": "en",
+  "chapters": [
+   "Shortening the Prayers (At-Taqseer)",
+   "Times of the Prayers",
+   "Hajj (Pilgrimage)"
+  ],
+  "contains_any": [
+   "together"
+  ],
+  "id": "t005"
+ },
+ {
+  "q": "Is it allowed for a woman to travel alone?",
+  "topic": "travel",
+  "lang": "en",
+  "chapters": [
+   "Shortening the Prayers (At-Taqseer)",
+   "Hajj (Pilgrimage)"
+  ],
+  "contains_any": [
+   "mahram",
+   "without"
+  ],
+  "id": "t006"
+ },
+ {
+  "q": "What is the Hajj and why is it obligatory?",
+  "topic": "travel",
+  "lang": "en",
+  "verses": {
+   "3:97": "pilgrimage",
+   "2:196": "hajj"
+  },
+  "chapters": [
+   "Hajj (Pilgrimage)"
+  ],
+  "id": "t007"
+ },
+ {
+  "q": "What is the reward of praying in congregation?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "Call to Prayers (Adhaan)"
+  ],
+  "contains_any": [
+   "congregation",
+   "twenty"
+  ],
+  "id": "t008"
+ },
+ {
+  "q": "What should I recite in sujood?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "Actions while Praying",
+   "Call to Prayers (Adhaan)",
+   "Prayers (Salat)"
+  ],
+  "contains_any": [
+   "prostrat",
+   "sujood",
+   "glory"
+  ],
+  "id": "t009"
+ },
+ {
+  "q": "What if I forget how many rakat I prayed?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "Forgetfulness in Prayer"
+  ],
+  "contains_any": [
+   "forget",
+   "doubt",
+   "forgot"
+  ],
+  "id": "t010"
+ },
+ {
+  "q": "How should I pray if I am sick and cannot stand?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "Call to Prayers (Adhaan)",
+   "Prayers (Salat)",
+   "Patients",
+   "Shortening the Prayers (At-Taqseer)"
+  ],
+  "contains_any": [
+   "sitting",
+   "lie",
+   "unable",
+   "stand"
+  ],
+  "id": "t011"
+ },
+ {
+  "q": "What does the Quran say about the importance of prayer?",
+  "topic": "prayer",
+  "lang": "en",
+  "verses": {
+   "2:238": "prayer",
+   "29:45": "prayer",
+   "20:14": "prayer",
+   "2:3": "prayer",
+   "4:103": "prayer",
+   "23:9": "prayer"
+  },
+  "id": "t012"
+ },
+ {
+  "q": "What is the importance of Friday prayer and who must attend?",
+  "topic": "prayer",
+  "lang": "en",
+  "verses": {
+   "62:9": "friday"
+  },
+  "chapters": [
+   "Friday Prayer"
+  ],
+  "id": "t013"
+ },
+ {
+  "q": "Can I pray Fajr late if I overslept?",
+  "topic": "prayer",
+  "lang": "en",
+  "verses": {
+   "20:14": "prayer"
+  },
+  "chapters": [
+   "Times of the Prayers",
+   "Prayers (Salat)"
+  ],
+  "contains_any": [
+   "forget",
+   "sleep",
+   "remember"
+  ],
+  "id": "t014"
+ },
+ {
+  "q": "What is Tahajjud and what is its virtue?",
+  "topic": "prayer",
+  "lang": "en",
+  "verses": {
+   "17:79": "night",
+   "73:6": "night"
+  },
+  "chapters": [
+   "Prayer at Night (Tahajjud)"
+  ],
+  "id": "t015"
+ },
+ {
+  "q": "What is the rule of the Witr prayer?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "Witr Prayer"
+  ],
+  "id": "t016"
+ },
+ {
+  "q": "What are the times of the five daily prayers?",
+  "topic": "prayer",
+  "lang": "en",
+  "verses": {
+   "17:78": "sun",
+   "11:114": "prayer"
+  },
+  "chapters": [
+   "Times of the Prayers"
+  ],
+  "id": "t017"
+ },
+ {
+  "q": "What is the Adhan and what do I say when I hear it?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "Call to Prayers (Adhaan)"
+  ],
+  "contains_any": [
+   "adhan",
+   "muadh",
+   "call"
+  ],
+  "id": "t018"
+ },
+ {
+  "q": "How many rakat are in the Eid prayer and how is it prayed?",
+  "topic": "prayer",
+  "lang": "en",
+  "chapters": [
+   "The Two Festivals (Eids)"
+  ],
+  "id": "t019"
+ },
+ {
+  "q": "Is it allowed to talk while praying?",
+  "topic": "prayer",
+  "lang": "en",
+  "verses": {
+   "2:238": "stand"
+  },
+  "chapters": [
+   "Actions while Praying",
+   "Prayers (Salat)"
+  ],
+  "contains_any": [
+   "talk",
+   "speak",
+   "spoke"
+  ],
+  "id": "t020"
+ },
+ {
+  "q": "What breaks wudu?",
+  "topic": "wudu",
+  "lang": "en",
+  "chapters": [
+   "Ablutions (Wudu')"
+  ],
+  "id": "t021"
+ },
+ {
+  "q": "What is the proper way of making wudu?",
+  "topic": "wudu",
+  "lang": "en",
+  "verses": {
+   "5:6": "face"
+  },
+  "chapters": [
+   "Ablutions (Wudu')"
+  ],
+  "id": "t022"
+ },
+ {
+  "q": "When is ghusl obligatory?",
+  "topic": "wudu",
+  "lang": "en",
+  "verses": {
+   "5:6": "purif"
+  },
+  "chapters": [
+   "Bathing (Ghusl)",
+   "Ablutions (Wudu')"
+  ],
+  "contains_any": [
+   "bath",
+   "ghusl",
+   "intercourse",
+   "janaba"
+  ],
+  "id": "t023"
+ },
+ {
+  "q": "How do I make tayammum when there is no water?",
+  "topic": "wudu",
+  "lang": "en",
+  "verses": {
+   "5:6": "earth",
+   "4:43": "earth"
+  },
+  "chapters": [
+   "Rubbing hands and feet with dust (Tayammum)"
+  ],
+  "id": "t024"
+ },
+ {
+  "q": "What is the ruling on praying without wudu?",
+  "topic": "wudu",
+  "lang": "en",
+  "chapters": [
+   "Ablutions (Wudu')"
+  ],
+  "contains_any": [
+   "no prayer",
+   "not accept",
+   "without"
+  ],
+  "id": "t025"
+ },
+ {
+  "q": "Can I touch the Quran without wudu?",
+  "topic": "wudu",
+  "lang": "en",
+  "verses": {
+   "56:79": "purified"
+  },
+  "id": "t026"
+ },
+ {
+  "q": "What are the rules of cleanliness after using the toilet?",
+  "topic": "wudu",
+  "lang": "en",
+  "chapters": [
+   "Ablutions (Wudu')"
+  ],
+  "id": "t027"
+ },
+ {
+  "q": "What is the ruling on prayer during menstruation?",
+  "topic": "wudu",
+  "lang": "en",
+  "verses": {
+   "2:222": "menstruat"
+  },
+  "chapters": [
+   "Menstrual Periods"
+  ],
+  "id": "t028"
+ },
+ {
+  "q": "Why do Muslims fast in Ramadan?",
+  "topic": "fasting",
+  "lang": "en",
+  "verses": {
+   "2:183": "fasting",
+   "2:185": "ramadhan"
+  },
+  "chapters": [
+   "Fasting"
+  ],
+  "id": "t029"
+ },
+ {
+  "q": "What invalidates the fast?",
+  "topic": "fasting",
+  "lang": "en",
+  "chapters": [
+   "Fasting"
+  ],
+  "contains_any": [
+   "eat",
+   "forget",
+   "intercourse",
+   "sexual"
+  ],
+  "id": "t030"
+ },
+ {
+  "q": "Who is exempt from fasting?",
+  "topic": "fasting",
+  "lang": "en",
+  "verses": {
+   "2:184": "ill"
+  },
+  "chapters": [
+   "Fasting"
+  ],
+  "id": "t031"
+ },
+ {
+  "q": "What is Laylat al-Qadr and how do I seek it?",
+  "topic": "fasting",
+  "lang": "en",
+  "verses": {
+   "97:3": "night",
+   "97:1": "night"
+  },
+  "chapters": [
+   "Virtues of the Night of Qadr"
+  ],
+  "id": "t032"
+ },
+ {
+  "q": "What is the reward of fasting?",
+  "topic": "fasting",
+  "lang": "en",
+  "chapters": [
+   "Fasting"
+  ],
+  "contains_any": [
+   "reward",
+   "paradise",
+   "gate",
+   "shield"
+  ],
+  "id": "t033"
+ },
+ {
+  "q": "What is I'tikaf?",
+  "topic": "fasting",
+  "lang": "en",
+  "verses": {
+   "2:187": "mosque"
+  },
+  "chapters": [
+   "Retiring to a Mosque for Remembrance of Allah (I'tikaf)"
+  ],
+  "id": "t034"
+ },
+ {
+  "q": "What is the ruling on Taraweeh prayer in Ramadan?",
+  "topic": "fasting",
+  "lang": "en",
+  "chapters": [
+   "Praying at Night in Ramadaan (Taraweeh)",
+   "Virtues of the Night of Qadr"
+  ],
+  "id": "t035"
+ },
+ {
+  "q": "When should I break my fast?",
+  "topic": "fasting",
+  "lang": "en",
+  "verses": {
+   "2:187": "night"
+  },
+  "chapters": [
+   "Fasting"
+  ],
+  "contains_any": [
+   "sunset",
+   "break",
+   "iftar",
+   "sun"
+  ],
+  "id": "t036"
+ },
+ {
+  "q": "What if I forget and eat while fasting?",
+  "topic": "fasting",
+  "lang": "en",
+  "chapters": [
+   "Fasting"
+  ],
+  "contains_any": [
+   "forget",
+   "forgets",
+   "forgot"
+  ],
+  "id": "t037"
+ },
+ {
+  "q": "What is Eid al-Fitr and how is it celebrated?",
+  "topic": "fasting",
+  "lang": "en",
+  "chapters": [
+   "The Two Festivals (Eids)"
+  ],
+  "id": "t038"
+ },
+ {
+  "q": "What is zakat and who must pay it?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "2:43": "zakah",
+   "9:60": "poor"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "id": "t039"
+ },
+ {
+  "q": "Who is eligible to receive zakat?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "9:60": "poor"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "id": "t040"
+ },
+ {
+  "q": "What does the Quran say about giving charity secretly?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "2:271": "charit",
+   "2:274": "spend"
+  },
+  "id": "t041"
+ },
+ {
+  "q": "What is the reward of giving charity?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "2:261": "grain",
+   "2:245": "loan"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "contains_any": [
+   "charity",
+   "spent"
+  ],
+  "id": "t042"
+ },
+ {
+  "q": "What is sadaqah and who should I give to first?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "2:215": "spend",
+   "2:177": "relatives"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "id": "t043"
+ },
+ {
+  "q": "Is it allowed to give zakat to my parents?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "2:215": "parents"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "contains_any": [
+   "parent",
+   "mother",
+   "relatives"
+  ],
+  "id": "t044"
+ },
+ {
+  "q": "What is zakat al-fitr?",
+  "topic": "zakat",
+  "lang": "en",
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "contains_any": [
+   "fitr",
+   "sa",
+   "barley",
+   "dates"
+  ],
+  "id": "t045"
+ },
+ {
+  "q": "What does Islam say about being stingy?",
+  "topic": "zakat",
+  "lang": "en",
+  "verses": {
+   "3:180": "withhold",
+   "9:34": "gold",
+   "4:37": "stingy",
+   "57:24": "stingy"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "contains_any": [
+   "miser",
+   "stingy",
+   "withhold"
+  ],
+  "id": "t046"
+ },
+ {
+  "q": "What does Islam say about backbiting?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "49:12": "backbite",
+   "68:11": "gossip",
+   "49:11": "ridicule"
+  },
+  "id": "t047"
+ },
+ {
+  "q": "What is the Islamic etiquette of greeting with salam?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "4:86": "greeting",
+   "24:27": "greet"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)",
+   "Asking Permission",
+   "Belief"
+  ],
+  "contains_any": [
+   "salam",
+   "greet",
+   "peace"
+  ],
+  "id": "t048"
+ },
+ {
+  "q": "How should I behave with my neighbours?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "4:36": "neighbo"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "neighbo"
+  ],
+  "id": "t049"
+ },
+ {
+  "q": "What does Islam teach about honesty?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "9:119": "true"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "truth",
+   "honest",
+   "lying"
+  ],
+  "id": "t050"
+ },
+ {
+  "q": "What does Islam say about anger?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "3:134": "anger"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "anger",
+   "angry"
+  ],
+  "id": "t051"
+ },
+ {
+  "q": "How do I keep my promise in Islam?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "17:34": "commitment",
+   "5:1": "contract"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)",
+   "Belief"
+  ],
+  "contains_any": [
+   "promise",
+   "trust",
+   "hypocrite"
+  ],
+  "id": "t052"
+ },
+ {
+  "q": "What are the etiquettes of visiting someone and asking permission?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "24:27": "houses"
+  },
+  "chapters": [
+   "Asking Permission"
+  ],
+  "id": "t053"
+ },
+ {
+  "q": "What are the manners of eating in Islam?",
+  "topic": "manners",
+  "lang": "en",
+  "chapters": [
+   "Food, Meals",
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "id": "t054"
+ },
+ {
+  "q": "What does Islam say about visiting the sick?",
+  "topic": "manners",
+  "lang": "en",
+  "chapters": [
+   "Patients",
+   "Funerals (Al-Janaa'iz)"
+  ],
+  "contains_any": [
+   "visit"
+  ],
+  "id": "t055"
+ },
+ {
+  "q": "What does Islam say about mocking or insulting others?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "49:11": "ridicule"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "insult",
+   "mock",
+   "abus"
+  ],
+  "id": "t056"
+ },
+ {
+  "q": "What does Islam say about spreading rumours?",
+  "topic": "manners",
+  "lang": "en",
+  "verses": {
+   "24:15": "tongues",
+   "49:6": "investigate"
+  },
+  "id": "t057"
+ },
+ {
+  "q": "What does Islam say about wasting time?",
+  "topic": "manners",
+  "lang": "en",
+  "chapters": [
+   "To make the Heart Tender (Ar-Riqaq)"
+  ],
+  "contains_any": [
+   "leisure",
+   "free time",
+   "health"
+  ],
+  "id": "t058"
+ },
+ {
+  "q": "How should we treat our parents?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "17:23": "parents",
+   "31:14": "parents",
+   "46:15": "parents"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "mother",
+   "parents"
+  ],
+  "id": "t059"
+ },
+ {
+  "q": "What are the rights of a wife in Islam?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "4:19": "kindness",
+   "2:228": "wives"
+  },
+  "chapters": [
+   "Wedlock, Marriage (Nikaah)",
+   "Supporting the Family"
+  ],
+  "contains_any": [
+   "wife",
+   "wives",
+   "women"
+  ],
+  "id": "t060"
+ },
+ {
+  "q": "What are the rights of a husband and wife on each other?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "30:21": "tranquillity",
+   "2:187": "clothing"
+  },
+  "chapters": [
+   "Wedlock, Marriage (Nikaah)",
+   "Supporting the Family"
+  ],
+  "id": "t061"
+ },
+ {
+  "q": "What does Islam say about the duty to spend on the family?",
+  "topic": "family",
+  "lang": "en",
+  "chapters": [
+   "Supporting the Family"
+  ],
+  "contains_any": [
+   "spend",
+   "family",
+   "wife"
+  ],
+  "id": "t062"
+ },
+ {
+  "q": "What is the ruling on divorce in Islam?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "2:229": "divorce",
+   "65:1": "divorce"
+  },
+  "chapters": [
+   "Divorce"
+  ],
+  "id": "t063"
+ },
+ {
+  "q": "What does Islam say about raising daughters?",
+  "topic": "family",
+  "lang": "en",
+  "chapters": [
+   "Good Manners and Form (Al-Adab)",
+   "Wedlock, Marriage (Nikaah)"
+  ],
+  "contains_any": [
+   "daughter",
+   "girls"
+  ],
+  "id": "t064"
+ },
+ {
+  "q": "What are the conditions of a valid marriage?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "4:3": "marry"
+  },
+  "chapters": [
+   "Wedlock, Marriage (Nikaah)"
+  ],
+  "contains_any": [
+   "guardian",
+   "witness",
+   "dowry",
+   "consent"
+  ],
+  "id": "t065"
+ },
+ {
+  "q": "What is the ruling on dowry (mahr)?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "4:4": "gifts"
+  },
+  "chapters": [
+   "Wedlock, Marriage (Nikaah)"
+  ],
+  "contains_any": [
+   "dowry",
+   "mahr"
+  ],
+  "id": "t066"
+ },
+ {
+  "q": "What does Islam say about maintaining family ties?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "4:1": "wombs",
+   "47:22": "ties"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "kin",
+   "ties",
+   "relatives"
+  ],
+  "id": "t067"
+ },
+ {
+  "q": "What is the Islamic view on kindness to orphans?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "93:9": "orphan",
+   "4:10": "orphan",
+   "4:8": "orphans",
+   "2:220": "orphans"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "orphan"
+  ],
+  "id": "t068"
+ },
+ {
+  "q": "How is inheritance divided in Islam?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "4:11": "inherit",
+   "4:12": "wives"
+  },
+  "chapters": [
+   "Laws of Inheritance (Al-Faraa'id)"
+  ],
+  "id": "t069"
+ },
+ {
+  "q": "What does Islam say about making a will?",
+  "topic": "family",
+  "lang": "en",
+  "verses": {
+   "2:180": "bequest",
+   "4:12": "bequest"
+  },
+  "chapters": [
+   "Wills and Testaments (Wasaayaa)"
+  ],
+  "id": "t070"
+ },
+ {
+  "q": "Is taking interest (riba) allowed?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "2:275": "usury",
+   "2:278": "interest"
+  },
+  "chapters": [
+   "Sales and Trade"
+  ],
+  "contains_any": [
+   "usury",
+   "riba",
+   "interest"
+  ],
+  "id": "t071"
+ },
+ {
+  "q": "What does Islam teach about honesty in trade?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "83:1": "less",
+   "2:282": "debt",
+   "17:35": "measure"
+  },
+  "chapters": [
+   "Sales and Trade"
+  ],
+  "contains_any": [
+   "honest",
+   "truth",
+   "fraud",
+   "trade"
+  ],
+  "id": "t072"
+ },
+ {
+  "q": "What does Islam say about repaying debts?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "2:282": "debt",
+   "2:280": "hardship"
+  },
+  "chapters": [
+   "Loans, Payment of Loans, Freezing of Property, Bankruptcy"
+  ],
+  "contains_any": [
+   "debt",
+   "repay"
+  ],
+  "id": "t073"
+ },
+ {
+  "q": "What does Islam say about oppression and injustice?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "4:135": "justice",
+   "5:8": "justice",
+   "16:90": "justice",
+   "42:42": "wrong"
+  },
+  "chapters": [
+   "Oppressions"
+  ],
+  "contains_any": [
+   "oppress",
+   "wrong"
+  ],
+  "id": "t074"
+ },
+ {
+  "q": "Is bribery allowed in Islam?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "2:188": "bribe"
+  },
+  "id": "t075"
+ },
+ {
+  "q": "What does Islam say about gifts?",
+  "topic": "finance",
+  "lang": "en",
+  "chapters": [
+   "Gifts"
+  ],
+  "id": "t076"
+ },
+ {
+  "q": "What is the Islamic ruling on gambling?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "5:90": "gambling",
+   "2:219": "gambling"
+  },
+  "id": "t077"
+ },
+ {
+  "q": "What does Islam say about earning a halal livelihood?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "2:168": "lawful",
+   "62:10": "bounty",
+   "4:29": "lawful"
+  },
+  "chapters": [
+   "Sales and Trade"
+  ],
+  "contains_any": [
+   "halal",
+   "lawful",
+   "hand",
+   "earn"
+  ],
+  "id": "t078"
+ },
+ {
+  "q": "What are the pillars of faith in Islam?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "2:285": "believed",
+   "2:177": "righteousness"
+  },
+  "chapters": [
+   "Belief"
+  ],
+  "id": "t079"
+ },
+ {
+  "q": "What does the Quran say about patience?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "2:153": "patien",
+   "2:155": "patien",
+   "3:200": "persevere"
+  },
+  "id": "t080"
+ },
+ {
+  "q": "How do I repent and seek forgiveness?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "39:53": "despair",
+   "66:8": "repent"
+  },
+  "contains_any": [
+   "repent",
+   "forgive"
+  ],
+  "id": "t081"
+ },
+ {
+  "q": "What does Islam say about trusting Allah (tawakkul)?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "65:3": "relies",
+   "3:159": "rely"
+  },
+  "id": "t082"
+ },
+ {
+  "q": "How do I deal with anxiety and sadness in Islam?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "13:28": "hearts",
+   "94:5": "hardship"
+  },
+  "chapters": [
+   "Invocations"
+  ],
+  "contains_any": [
+   "worr",
+   "grief",
+   "sad",
+   "anxiety"
+  ],
+  "id": "t083"
+ },
+ {
+  "q": "What is gratitude in Islam?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "14:7": "grateful",
+   "2:152": "grateful",
+   "16:114": "grateful",
+   "2:172": "grateful"
+  },
+  "id": "t084"
+ },
+ {
+  "q": "What does Islam say about humility and pride?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "31:18": "boast",
+   "17:37": "earth"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)",
+   "To make the Heart Tender (Ar-Riqaq)"
+  ],
+  "contains_any": [
+   "pride",
+   "proud",
+   "arrogan",
+   "humble"
+  ],
+  "id": "t085"
+ },
+ {
+  "q": "What is the Day of Judgment and what happens on it?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "99:7": "atom",
+   "101:6": "scale"
+  },
+  "chapters": [
+   "To make the Heart Tender (Ar-Riqaq)"
+  ],
+  "id": "t086"
+ },
+ {
+  "q": "What does Islam say about hope and despair?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "12:87": "despair",
+   "39:53": "despair",
+   "15:56": "despairs",
+   "41:49": "despairing"
+  },
+  "id": "t087"
+ },
+ {
+  "q": "Why is the remembrance of Allah important?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "13:28": "remembrance",
+   "33:41": "remember"
+  },
+  "chapters": [
+   "Invocations"
+  ],
+  "id": "t088"
+ },
+ {
+  "q": "What does the Quran say about the creation of humans?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "23:12": "clay",
+   "96:2": "created",
+   "23:14": "clot",
+   "30:20": "dust",
+   "15:28": "clay",
+   "32:7": "clay",
+   "40:67": "dust",
+   "22:5": "dust"
+  },
+  "id": "t089"
+ },
+ {
+  "q": "What is the story of Prophet Ibrahim and the idols?",
+  "topic": "faith",
+  "lang": "en",
+  "verses": {
+   "21:57": "idols",
+   "21:58": "fragments"
+  },
+  "id": "t090"
+ },
+ {
+  "q": "What is the virtue of reciting Surah Al-Ikhlas?",
+  "topic": "quran",
+  "lang": "en",
+  "verses": {
+   "112:1": "one"
+  },
+  "chapters": [
+   "Virtues of the Qur'an"
+  ],
+  "contains_any": [
+   "ikhlas",
+   "equal",
+   "third",
+   "say"
+  ],
+  "id": "t091"
+ },
+ {
+  "q": "What is the virtue of reading the Quran?",
+  "topic": "quran",
+  "lang": "en",
+  "verses": {
+   "17:9": "guide",
+   "35:29": "recite"
+  },
+  "chapters": [
+   "Virtues of the Qur'an"
+  ],
+  "id": "t092"
+ },
+ {
+  "q": "What is the dua for protection in the morning and evening?",
+  "topic": "quran",
+  "lang": "en",
+  "verses": {
+   "113:1": "refuge",
+   "114:1": "refuge"
+  },
+  "chapters": [
+   "Invocations"
+  ],
+  "prefixes": [
+   "Dua protection",
+   "Dua morning",
+   "Dua evening"
+  ],
+  "id": "t093"
+ },
+ {
+  "q": "What are good duas for forgiveness?",
+  "topic": "quran",
+  "lang": "en",
+  "verses": {
+   "2:286": "forgive",
+   "3:147": "forgive"
+  },
+  "chapters": [
+   "Invocations"
+  ],
+  "contains_any": [
+   "forgive"
+  ],
+  "id": "t094"
+ },
+ {
+  "q": "What does the Quran say about making dua?",
+  "topic": "quran",
+  "lang": "en",
+  "verses": {
+   "2:186": "near",
+   "40:60": "call"
+  },
+  "chapters": [
+   "Invocations"
+  ],
+  "prefixes": [
+   "Dua general"
+  ],
+  "id": "t095"
+ },
+ {
+  "q": "What should I say when it rains?",
+  "topic": "quran",
+  "lang": "en",
+  "prefixes": [
+   "Dua rain"
+  ],
+  "chapters": [
+   "Invoking Allah for Rain (Istisqaa)"
+  ],
+  "id": "t096"
+ },
+ {
+  "q": "What foods are forbidden in Islam?",
+  "topic": "food",
+  "lang": "en",
+  "verses": {
+   "5:3": "swine",
+   "2:173": "swine",
+   "6:145": "swine"
+  },
+  "chapters": [
+   "Hunting, Slaughtering"
+  ],
+  "contains_any": [
+   "forbidden"
+  ],
+  "id": "t097"
+ },
+ {
+  "q": "Is it permissible to drink alcohol?",
+  "topic": "food",
+  "lang": "en",
+  "verses": {
+   "5:90": "intoxicants",
+   "2:219": "wine"
+  },
+  "chapters": [
+   "Drinks"
+  ],
+  "contains_any": [
+   "wine",
+   "intoxic",
+   "alcohol"
+  ],
+  "id": "t098"
+ },
+ {
+  "q": "What is the Islamic view on seeking medical treatment?",
+  "topic": "food",
+  "lang": "en",
+  "chapters": [
+   "Medicine"
+  ],
+  "contains_any": [
+   "medicine",
+   "cure",
+   "treatment",
+   "disease"
+  ],
+  "id": "t099"
+ },
+ {
+  "q": "What does Islam say about eating in moderation?",
+  "topic": "food",
+  "lang": "en",
+  "verses": {
+   "7:31": "excess"
+  },
+  "chapters": [
+   "Food, Meals"
+  ],
+  "contains_any": [
+   "moderation",
+   "stomach",
+   "fill"
+  ],
+  "id": "t100"
+ },
+ {
+  "q": "What does the Quran say about modest dress?",
+  "topic": "dress",
+  "lang": "en",
+  "verses": {
+   "24:31": "adorn",
+   "33:59": "garment"
+  },
+  "id": "t101"
+ },
+ {
+  "q": "Is it allowed for men to wear silk or gold?",
+  "topic": "dress",
+  "lang": "en",
+  "contains_any": [
+   "silk",
+   "dibaj"
+  ],
+  "id": "t102"
+ },
+ {
+  "q": "نماز میں شک ہو جائے کہ کتنی رکعتیں پڑھیں تو کیا کریں؟",
+  "topic": "prayer",
+  "lang": "ur",
+  "chapters": [
+   "Forgetfulness in Prayer"
+  ],
+  "contains_any": [
+   "forget",
+   "doubt",
+   "forgot"
+  ],
+  "id": "t103"
+ },
+ {
+  "q": "سفر میں نماز قصر کرنے کا کیا حکم ہے؟",
+  "topic": "travel",
+  "lang": "ur",
+  "verses": {
+   "4:101": "shorten"
+  },
+  "chapters": [
+   "Shortening the Prayers (At-Taqseer)"
+  ],
+  "id": "t104"
+ },
+ {
+  "q": "غیبت کے بارے میں اسلام کیا کہتا ہے؟",
+  "topic": "manners",
+  "lang": "ur",
+  "verses": {
+   "49:12": "backbite"
+  },
+  "id": "t105"
+ },
+ {
+  "q": "والدین کے ساتھ حسن سلوک کیسے کریں؟",
+  "topic": "family",
+  "lang": "ur",
+  "verses": {
+   "17:23": "parents",
+   "31:14": "parents"
+  },
+  "chapters": [
+   "Good Manners and Form (Al-Adab)"
+  ],
+  "contains_any": [
+   "mother",
+   "parents"
+  ],
+  "id": "t106"
+ },
+ {
+  "q": "रोज़ा किन लोगों पर फ़र्ज़ है?",
+  "topic": "fasting",
+  "lang": "hi",
+  "verses": {
+   "2:183": "fasting",
+   "2:185": "ramadhan"
+  },
+  "chapters": [
+   "Fasting"
+  ],
+  "id": "t107"
+ },
+ {
+  "q": "ज़कात किसे दी जा सकती है?",
+  "topic": "zakat",
+  "lang": "hi",
+  "verses": {
+   "9:60": "poor"
+  },
+  "chapters": [
+   "Obligatory Charity Tax (Zakat)"
+  ],
+  "id": "t108"
+ },
+ {
+  "q": "वुज़ू कैसे करते हैं?",
+  "topic": "wudu",
+  "lang": "hi",
+  "verses": {
+   "5:6": "face"
+  },
+  "chapters": [
+   "Ablutions (Wudu')"
+  ],
+  "id": "t109"
+ },
+ {
+  "q": "wudu toot jata hai kin cheezon se?",
+  "topic": "wudu",
+  "lang": "en",
+  "chapters": [
+   "Ablutions (Wudu')"
+  ],
+  "id": "t110"
+ },
+ {
+  "q": "sood lena jaiz hai kya?",
+  "topic": "finance",
+  "lang": "en",
+  "verses": {
+   "2:275": "usury",
+   "2:278": "interest"
+  },
+  "chapters": [
+   "Sales and Trade"
+  ],
+  "contains_any": [
+   "usury",
+   "riba",
+   "interest"
+  ],
+  "id": "t111"
+ },
+ {
+  "q": "roze mein bhool kar kha lein to kya hukm hai?",
+  "topic": "fasting",
+  "lang": "en",
+  "chapters": [
+   "Fasting"
+  ],
+  "contains_any": [
+   "forget",
+   "forgets",
+   "forgot"
+  ],
+  "id": "t112"
+ },
+ {
+  "q": "safar mein namaz kaise padhein?",
+  "topic": "travel",
+  "lang": "en",
+  "verses": {
+   "4:101": "shorten"
+  },
+  "chapters": [
+   "Shortening the Prayers (At-Taqseer)"
+  ],
+  "id": "t113"
+ }
+]

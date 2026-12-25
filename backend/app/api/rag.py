@@ -7,7 +7,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.auth import verify_token
+from app.api.auth import verify_token_current
 from app.core.limiter import limiter
 from app.db import DatabaseUnavailable, get_cursor, use_sqlite
 from app.services import chat_history
@@ -73,7 +73,7 @@ def _save_to_history(body: ChatRequest, authorization: str | None, result: dict)
     if not body.conversation_id:
         return result
     token = (authorization or "").removeprefix("Bearer ").strip()
-    user_id = verify_token(token) if token else None
+    user_id = verify_token_current(token) if token else None
     saved = False
     if user_id is not None and result.get("answer"):
         try:

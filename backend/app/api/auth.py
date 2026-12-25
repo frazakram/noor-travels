@@ -11,25 +11,36 @@ import hashlib
 import hmac
 import json
 import os
+import logging
 import re
+import secrets
 import sqlite3
 import time
 
 import psycopg2
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.limiter import limiter
 from app.db import get_cursor, use_sqlite
-from app.services import chat_history
+from app.services import chat_history, mailer
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 TOKEN_TTL_SECONDS = 90 * 24 * 3600
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 16384, 8, 1
+
+RESET_TTL_SECONDS = 30 * 60
+RESET_RESEND_AFTER_SECONDS = 60  # a second request inside this window sends nothing new
+# Failed sign-ins per email: LOGIN_MAX_FAILURES inside LOGIN_WINDOW_SECONDS locks that email for
+# LOGIN_LOCK_SECONDS. Counted for unknown emails too, so the lock never reveals which exist.
+LOGIN_MAX_FAILURES = 8
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_LOCK_SECONDS = 15 * 60
 
 
 def _secret() -> bytes:
@@ -81,13 +92,15 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def issue_token(user_id: int) -> str:
-    payload = _b64(json.dumps({"uid": user_id, "exp": int(time.time()) + TOKEN_TTL_SECONDS}).encode())
+def issue_token(user_id: int, version: int = 0) -> str:
+    payload = _b64(json.dumps({"uid": user_id, "ver": version, "exp": int(time.time()) + TOKEN_TTL_SECONDS}).encode())
     sig = _b64(hmac.new(_secret(), payload.encode(), hashlib.sha256).digest())
     return f"{payload}.{sig}"
 
 
-def verify_token(token: str) -> int | None:
+def verify_token_payload(token: str) -> tuple[int, int] | None:
+    """(user id, token version) when the signature and expiry are valid; no database access.
+    Tokens issued before versions existed carry none and count as version 0."""
     try:
         payload_b64, sig = token.split(".")
         expected = _b64(hmac.new(_secret(), payload_b64.encode(), hashlib.sha256).digest())
@@ -96,15 +109,48 @@ def verify_token(token: str) -> int | None:
         payload = json.loads(_unb64(payload_b64))
         if payload.get("exp", 0) < time.time():
             return None
-        return int(payload["uid"])
+        return int(payload["uid"]), int(payload.get("ver", 0))
     except Exception:
         return None
+
+
+def verify_token(token: str) -> int | None:
+    """User id from a correctly signed, unexpired token. Does NOT check revocation: endpoints
+    must use verify_token_current / current_user_id."""
+    parsed = verify_token_payload(token)
+    return parsed[0] if parsed else None
+
+
+def _current_token_version(user_id: int) -> int | None:
+    """The account's current token_version, or None when the account no longer exists. One
+    primary-key lookup. Before migration 016 is applied the column is missing: treat that as 0 so
+    a deploy that lands ahead of the migration does not sign everyone out."""
+    try:
+        with get_cursor() as cur:
+            cur.execute("SELECT token_version FROM users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+    except (sqlite3.OperationalError, psycopg2.errors.UndefinedColumn):
+        logger.error("users.token_version is missing; apply migration 016", extra={"event": "auth_migration_missing"})
+        with get_cursor() as cur:
+            cur.execute("SELECT id FROM users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+        return 0 if row else None
+    return int(row["token_version"] or 0) if row else None
+
+
+def verify_token_current(token: str) -> int | None:
+    """User id when the token is valid AND has not been revoked (password reset bumps the version)."""
+    parsed = verify_token_payload(token)
+    if parsed is None:
+        return None
+    user_id, version = parsed
+    return user_id if _current_token_version(user_id) == version else None
 
 
 def current_user_id(authorization: str | None) -> int:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Please sign in")
-    user_id = verify_token(authorization.removeprefix("Bearer ").strip())
+    user_id = verify_token_current(authorization.removeprefix("Bearer ").strip())
     if user_id is None:
         raise HTTPException(401, "Session expired — please sign in again")
     return user_id
@@ -146,30 +192,6 @@ class DeleteAccountRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-def _ensure_preferences_table(cur) -> None:
-    """Lazy-create so Vercel cold starts work before migrate.py is re-run."""
-    if use_sqlite():
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS user_preferences (
-                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-                prefs TEXT NOT NULL DEFAULT '{}',
-                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-            )
-            """
-        )
-    else:
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS user_preferences (
-                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-                prefs TEXT NOT NULL DEFAULT '{}',
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-            )
-            """
-        )
-
-
 @router.post("/signup")
 @limiter.limit("5/minute")
 def signup(request: Request, body: SignupRequest):
@@ -195,23 +217,183 @@ def signup(request: Request, body: SignupRequest):
     except (sqlite3.IntegrityError, psycopg2.IntegrityError):
         # Concurrent signup can slip past the SELECT and hit the UNIQUE index.
         raise HTTPException(409, "An account with this email already exists — try signing in")
-    return {"token": issue_token(row["id"]), "user": _public_user(row)}
+    return {"token": issue_token(row["id"], _row_version(row)), "user": _public_user(row)}
+
+
+def _row_version(row: dict) -> int:
+    return int(row.get("token_version") or 0)
+
+
+_MISSING_TABLE = (sqlite3.OperationalError, psycopg2.errors.UndefinedTable)
+
+
+def _lockout_unavailable() -> None:
+    logger.error("login_attempts is missing; apply migration 016", extra={"event": "auth_migration_missing"})
+
+
+def _check_not_locked(email: str) -> None:
+    """429 while this email is locked after too many failed sign-ins. Fails open (signing in
+    still works, unthrottled) until migration 016 has created the table."""
+    try:
+        with get_cursor() as cur:
+            cur.execute("SELECT locked_until FROM login_attempts WHERE email = %s", (email,))
+            row = cur.fetchone()
+    except _MISSING_TABLE:
+        _lockout_unavailable()
+        return
+    remaining = int(row["locked_until"]) - int(time.time()) if row else 0
+    if remaining > 0:
+        raise HTTPException(
+            429,
+            "Too many sign-in attempts. Please wait a few minutes and try again, or reset your password.",
+            headers={"Retry-After": str(remaining)},
+        )
+
+
+def _record_failed_login(email: str) -> None:
+    try:
+        _record_failed_login_row(email)
+    except _MISSING_TABLE:
+        _lockout_unavailable()
+
+
+def _record_failed_login_row(email: str) -> None:
+    now = int(time.time())
+    with get_cursor() as cur:
+        cur.execute("SELECT failures, window_start FROM login_attempts WHERE email = %s", (email,))
+        row = cur.fetchone()
+        if row and now - int(row["window_start"]) < LOGIN_WINDOW_SECONDS:
+            failures, window_start = int(row["failures"]) + 1, int(row["window_start"])
+        else:
+            failures, window_start = 1, now
+        locked_until = now + LOGIN_LOCK_SECONDS if failures >= LOGIN_MAX_FAILURES else 0
+        cur.execute(
+            """
+            INSERT INTO login_attempts (email, failures, window_start, locked_until) VALUES (%s, %s, %s, %s)
+            ON CONFLICT (email) DO UPDATE SET failures = EXCLUDED.failures,
+              window_start = EXCLUDED.window_start, locked_until = EXCLUDED.locked_until
+            """,
+            (email, failures, window_start, locked_until),
+        )
+        if locked_until:
+            logger.warning("Sign-in locked after repeated failures", extra={"event": "login_locked"})
+        # Keep the table small: rows whose window and lock are long over carry no information.
+        cur.execute(
+            "DELETE FROM login_attempts WHERE window_start < %s AND locked_until < %s",
+            (now - LOGIN_WINDOW_SECONDS, now),
+        )
+
+
+def _clear_failed_logins(email: str) -> None:
+    # Its own transaction: a missing table must not roll back the last_login update.
+    try:
+        with get_cursor() as cur:
+            cur.execute("DELETE FROM login_attempts WHERE email = %s", (email,))
+    except _MISSING_TABLE:
+        _lockout_unavailable()
 
 
 @router.post("/login")
 @limiter.limit("10/minute")
 def login(request: Request, body: LoginRequest):
     email = body.email.strip().lower()
+    _check_not_locked(email)
     with get_cursor() as cur:
         cur.execute("SELECT * FROM users WHERE email = %s", (email,))
         row = cur.fetchone()
     # Hash even when the email is unknown so response time doesn't reveal which emails have accounts.
     stored = row["password_hash"] if row else _dummy_hash()
     if not verify_password(body.password, stored) or not row:
+        _record_failed_login(email)
         raise HTTPException(401, "Email or password is incorrect")
     with get_cursor() as cur:
         cur.execute("UPDATE users SET last_login_at = %s WHERE id = %s", (_now(), row["id"]))
-    return {"token": issue_token(row["id"]), "user": _public_user(row)}
+    _clear_failed_logins(email)
+    return {"token": issue_token(row["id"], _row_version(row)), "user": _public_user(row)}
+
+
+# ── Password reset ──────────────────────────────────────────────────────
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=8, max_length=128)
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _issue_reset_token(email: str) -> tuple[str, str] | None:
+    """(token, preferred_lang) for an existing account, else None. Replaces any earlier unused
+    token, and issues nothing if one was issued in the last RESET_RESEND_AFTER_SECONDS."""
+    now = int(time.time())
+    with get_cursor() as cur:
+        cur.execute("SELECT id, preferred_lang FROM users WHERE email = %s", (email,))
+        user = cur.fetchone()
+        if not user:
+            return None
+        cur.execute(
+            "SELECT MAX(expires_at) AS latest FROM password_resets WHERE user_id = %s AND used_at IS NULL",
+            (user["id"],),
+        )
+        latest = cur.fetchone()
+        if latest and latest["latest"] and int(latest["latest"]) - RESET_TTL_SECONDS > now - RESET_RESEND_AFTER_SECONDS:
+            return None
+        token = secrets.token_urlsafe(32)
+        cur.execute("DELETE FROM password_resets WHERE user_id = %s", (user["id"],))
+        cur.execute(
+            "INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (%s, %s, %s)",
+            (_hash_reset_token(token), user["id"], now + RESET_TTL_SECONDS),
+        )
+    return token, user["preferred_lang"]
+
+
+def _send_reset_email(email: str) -> None:
+    issued = _issue_reset_token(email)
+    if issued:
+        mailer.send_password_reset(email, issued[0], issued[1])
+
+
+@router.post("/forgot-password", status_code=204)
+@limiter.limit("5/minute")
+def forgot_password(request: Request, body: ForgotPasswordRequest, background: BackgroundTasks):
+    """Always 204, whether or not the email has an account. The work happens after the response
+    so timing doesn't reveal it either."""
+    background.add_task(_send_reset_email, body.email.strip().lower())
+    return Response(status_code=204)
+
+
+@router.post("/reset-password")
+@limiter.limit("10/minute")
+def reset_password(request: Request, body: ResetPasswordRequest):
+    """Spends a reset token (single use, 30 minutes), sets the new password, signs out every
+    other session by bumping token_version, and signs the user in."""
+    now = int(time.time())
+    invalid = HTTPException(400, "This reset link is invalid or has expired. Please request a new one.")
+    with get_cursor() as cur:
+        lock = "" if use_sqlite() else " FOR UPDATE"  # two submissions of one link must not both win
+        cur.execute(
+            f"SELECT user_id FROM password_resets WHERE token_hash = %s AND used_at IS NULL AND expires_at > %s{lock}",
+            (_hash_reset_token(body.token), now),
+        )
+        found = cur.fetchone()
+        if not found:
+            raise invalid
+        user_id = found["user_id"]
+        cur.execute("UPDATE password_resets SET used_at = %s WHERE user_id = %s", (now, user_id))
+        cur.execute(
+            "UPDATE users SET password_hash = %s, token_version = token_version + 1 WHERE id = %s",
+            (hash_password(body.password), user_id),
+        )
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+        cur.execute("DELETE FROM login_attempts WHERE email = %s", (row["email"],))  # same migration as password_resets
+    return {"token": issue_token(row["id"], _row_version(row)), "user": _public_user(row)}
 
 
 @router.get("/me")
@@ -265,7 +447,6 @@ def put_progress(body: ProgressRequest, authorization: str | None = Header(defau
 def get_preferences(authorization: str | None = Header(default=None)):
     user_id = current_user_id(authorization)
     with get_cursor() as cur:
-        _ensure_preferences_table(cur)
         cur.execute(
             "SELECT prefs, updated_at FROM user_preferences WHERE user_id = %s",
             (user_id,),
@@ -287,7 +468,6 @@ def put_preferences(body: PreferencesRequest, authorization: str | None = Header
     if len(raw) > 100_000:
         raise HTTPException(413, "Preferences payload too large")
     with get_cursor() as cur:
-        _ensure_preferences_table(cur)
         cur.execute("SELECT user_id FROM user_preferences WHERE user_id = %s", (user_id,))
         if cur.fetchone():
             cur.execute(
@@ -314,7 +494,6 @@ def delete_account(request: Request, body: DeleteAccountRequest, authorization: 
         if not verify_password(body.password, row["password_hash"]):
             raise HTTPException(403, "Password is incorrect")
         # SQLite doesn't enforce ON DELETE CASCADE without PRAGMA foreign_keys, so remove child rows explicitly.
-        _ensure_preferences_table(cur)
         cur.execute("DELETE FROM user_preferences WHERE user_id = %s", (user_id,))
         cur.execute("DELETE FROM user_learn_progress WHERE user_id = %s", (user_id,))
         if use_sqlite():  # Postgres removes user_sync_docs through ON DELETE CASCADE

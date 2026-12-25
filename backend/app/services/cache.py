@@ -10,7 +10,7 @@ from app.db import get_conn, use_sqlite
 
 
 # Bump when retrieval or answer logic changes so answers cached by older code stop being served.
-CACHE_VERSION = "9"
+CACHE_VERSION = "10"
 
 
 def _normalize(text: str) -> str:

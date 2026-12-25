@@ -36,6 +36,7 @@ class ChatHistoryTest(unittest.TestCase):
             conn.execute("INSERT INTO users (id, email, password_hash) VALUES (1, 'a@x.io', 'h'), (2, 'b@x.io', 'h')")
         self.patches = [
             mock.patch.object(db, "SQLITE_PATH", path),
+            mock.patch.object(auth, "_current_token_version", return_value=0),
             mock.patch.object(db, "use_sqlite", return_value=True),
             mock.patch.object(chat_history, "use_sqlite", return_value=True),
             mock.patch.object(rag, "chat", side_effect=fake_chat),

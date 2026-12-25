@@ -26,6 +26,10 @@ is the source of truth for backend settings.
 | `DEEPGRAM_API_KEY` | **Yes** | Khutba Live, Recite, TTS fallback |
 | `EMBEDDING_PROVIDER` | **Yes** | `xenova` — the backend calls the frontend's `/api/embed` (MiniLM, 384 dims, matching `document_chunks.embedding vector(384)`). Do **not** use `openai` (1536 dims). |
 | `AUTH_SECRET` | **Yes** | Long random string that signs login tokens. Without it tokens are derived from `POSTGRES_URL`, so rotating the DB password signs everyone out (a startup warning is logged). |
+| `RESEND_API_KEY` | For password reset | Resend API key. Unset = reset emails are not sent (the request still returns 204). |
+| `MAIL_FROM` | For password reset | Sender on a domain verified in Resend, e.g. `Noor Safar <noreply@yourdomain>`. |
+| `FRONTEND_URL` | For password reset | `https://noor-travels-chi.vercel.app`; the emailed link is `<FRONTEND_URL>/account/reset?token=...`. |
+| `RATE_LIMIT_STORAGE_URL` | **Yes** | Shared rate-limit store: the Upstash Redis URL (`rediss://default:<password>@<host>.upstash.io:6379`). Without it limits are counted per serverless instance and reset on every cold start, so they barely limit anything. If Redis is unreachable the API fails open (per-instance counting, `rate_limit_degraded` logged). |
 | `EMBED_SECRET` | Recommended | Long random string; set the **same value** for frontend and backend. `/api/embed` then rejects callers without it. |
 | `GROQ_CHAT_MODEL` | Optional | Default `openai/gpt-oss-20b` |
 | `GROQ_FALLBACK_MODELS` | Optional | Comma list tried when a model is removed or rate-limited. Default `qwen/qwen3.8-27b,openai/gpt-oss-120b` |

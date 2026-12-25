@@ -647,6 +647,20 @@ def concept_synonyms(concepts: list[list[str]] | None) -> Synonyms:
     return out
 
 
+_BRIDGE_BY_ROOT: dict[str, str] = {}
+
+
+def _first_bridge(term: str) -> str:
+    """The translation-vocabulary synonym of a term ("combining" -> "together"), looked up by
+    stem too: searches match rooted words ("combin"), but TERM_BRIDGES is keyed by whole words."""
+    if not _BRIDGE_BY_ROOT:
+        for key, values in TERM_BRIDGES.items():
+            _BRIDGE_BY_ROOT.setdefault(key.lower(), values[0].lower())
+            _BRIDGE_BY_ROOT.setdefault(_stem(key) or key.lower(), values[0].lower())
+    term = term.lower()
+    return _BRIDGE_BY_ROOT.get(term) or _BRIDGE_BY_ROOT.get(_stem(term) or term, "")
+
+
 def _same_concept(a: str, b: str, synonyms: Synonyms | None = None) -> bool:
     """A word and its stem ("travelling"/"travell"), a word and its synonym bridge ("combine"/"together"),
     or two alternatives the model grouped as one concept.
@@ -659,20 +673,24 @@ def _same_concept(a: str, b: str, synonyms: Synonyms | None = None) -> bool:
         return True
     if synonyms and a in synonyms and synonyms.get(a) == synonyms.get(b):
         return True
-    synonym_a = [x.lower() for x in TERM_BRIDGES.get(a, [])[:1]]
-    synonym_b = [x.lower() for x in TERM_BRIDGES.get(b, [])[:1]]
-    return b in synonym_a or a in synonym_b
+    bridge_a, bridge_b = _first_bridge(a), _first_bridge(b)
+    return bool(bridge_a and (bridge_a.startswith(b) or b.startswith(bridge_a))) or bool(
+        bridge_b and (bridge_b.startswith(a) or a.startswith(bridge_b))
+    )
 
 
 def _concept_groups(terms: list[str], synonyms: Synonyms | None = None) -> list[list[str]]:
+    """Terms that name the same idea share a group. Linking is transitive and order-independent:
+    "travell" and "travel" are one idea even when a synonym ("journey") joins one of them first,
+    otherwise one idea counts as several and a text that merely repeats it outscores a better one."""
     groups: list[list[str]] = []
     for term in terms:
-        for group in groups:
-            if any(_same_concept(term, g, synonyms) for g in group):
-                group.append(term)
-                break
-        else:
-            groups.append([term])
+        linked = [g for g in groups if any(_same_concept(term, member, synonyms) for member in g)]
+        merged = [term]
+        for g in linked:
+            merged.extend(g)
+            groups.remove(g)
+        groups.append(merged)
     return groups
 
 
@@ -742,8 +760,15 @@ def _ranked_rows(
         return cur.fetchall(), weights
 
 
+SUPPORTING_WEIGHT = 0.35  # a theme's added words count a third as much as the words the user wrote
+
+
 def _coverage_scores(
-    texts: list[str], terms: list[str], weights: dict[str, float] | None = None, synonyms: Synonyms | None = None
+    texts: list[str],
+    terms: list[str],
+    weights: dict[str, float] | None = None,
+    synonyms: Synonyms | None = None,
+    supporting: frozenset[str] = frozenset(),
 ) -> list[float]:
     """Relevance in 0..1: weighted share of the query's concepts a text contains.
 
@@ -751,6 +776,8 @@ def _coverage_scores(
     and adjacent query terms found together ("six days") earn a phrase bonus.
     """
     weights = weights if weights is not None else _term_weights(texts, terms)
+    if supporting:
+        weights = {t: w * SUPPORTING_WEIGHT if t.lower() in supporting else w for t, w in weights.items()}
     pairs = [f"{a.lower()} {b.lower()}" for a, b in zip(terms, terms[1:])]
     concepts = _concept_groups(terms, synonyms)
     raw = []
@@ -874,7 +901,9 @@ def _fetch_ayah_chunks(verse_keys: list[str]) -> list[dict]:
     return results
 
 
-def _search_ayahs(terms: list[str], limit: int, synonyms: Synonyms | None = None) -> list[dict]:
+def _search_ayahs(
+    terms: list[str], limit: int, synonyms: Synonyms | None = None, supporting: frozenset[str] = frozenset()
+) -> list[dict]:
     if not terms:
         return []
     terms = _roots(terms)
@@ -889,7 +918,7 @@ def _search_ayahs(terms: list[str], limit: int, synonyms: Synonyms | None = None
         _row_fields(row, "verse_key", "arabic", "transliteration", "translation_en", "translation_ur")
         for row in rows
     ]
-    scores = _coverage_scores([f"{en} {tr}" for _vk, _ar, tr, en, _ur in fields], terms, weights, synonyms)
+    scores = _coverage_scores([f"{en} {tr}" for _vk, _ar, tr, en, _ur in fields], terms, weights, synonyms, supporting)
     for (vk, ar, tr, en, ur), score in zip(fields, scores):
         content = f"Quran {vk}. Arabic: {ar}. English: {en}. Urdu: {ur}."
         if score < 0.2:
@@ -928,7 +957,9 @@ def _hadith_topic_terms(terms: list[str]) -> list[str]:
     return expanded or terms[:4]
 
 
-def _search_hadiths(terms: list[str], limit: int, synonyms: Synonyms | None = None) -> list[dict]:
+def _search_hadiths(
+    terms: list[str], limit: int, synonyms: Synonyms | None = None, supporting: frozenset[str] = frozenset()
+) -> list[dict]:
     if not terms:
         return []
     topic_terms = _roots(_hadith_topic_terms(terms))
@@ -940,7 +971,7 @@ def _search_hadiths(terms: list[str], limit: int, synonyms: Synonyms | None = No
     )
     results = []
     fields = [_row_fields(row, "id", "reference", "chapter_en", "arabic", "english") for row in rows]
-    scores = _coverage_scores([f"{ch} {en[:1500]}" for _h, _r, ch, _a, en in fields], topic_terms, weights, synonyms)
+    scores = _coverage_scores([f"{ch} {en[:1500]}" for _h, _r, ch, _a, en in fields], topic_terms, weights, synonyms, supporting)
     for (hid, ref, ch, ar, en), score in zip(fields, scores):
         content = f"{ref}. Chapter: {ch}. English: {en[:1500]}."
         if score < 0.35:
@@ -1062,7 +1093,9 @@ def fetch_duas_by_categories(categories: list[str], limit: int = 2) -> list[dict
     return results[:limit]
 
 
-def _search_tafsir(terms: list[str], limit: int, synonyms: Synonyms | None = None) -> list[dict]:
+def _search_tafsir(
+    terms: list[str], limit: int, synonyms: Synonyms | None = None, supporting: frozenset[str] = frozenset()
+) -> list[dict]:
     if not terms:
         return []
     terms = _roots(terms)
@@ -1071,7 +1104,7 @@ def _search_tafsir(terms: list[str], limit: int, synonyms: Synonyms | None = Non
     )
     results = []
     fields = [_row_fields(row, "verse_key", "source", "text") for row in rows]
-    scores = _coverage_scores([txt[:2000] for _vk, _src, txt in fields], terms, weights, synonyms)
+    scores = _coverage_scores([txt[:2000] for _vk, _src, txt in fields], terms, weights, synonyms, supporting)
     for (vk, src, txt), score in zip(fields, scores):
         content = f"Tafsir {src} {vk}: {txt[:2000]}"
         if score < 0.25:
@@ -1239,6 +1272,10 @@ def keyword_retrieve_smart(
         analysis = {**analysis, "search_terms": terms}
     source_filter = analysis["source_filter"]
     dua_categories = analysis.get("dua_categories") or []
+    # Theme-added words are supporting evidence only; words the model chose are the question's own.
+    own = {t.lower() for t in (extra_terms or [])}
+    supporting = frozenset(r.lower() for r in _roots([t for t in analysis.get("supporting_terms") or [] if t.lower() not in own]))
+    supporting -= {r.lower() for r in _roots(list(own))}
     settings = get_settings()
     per_source = max(6, settings.rag_retrieval_k // max(1, len(source_filter)))
 
@@ -1249,13 +1286,13 @@ def keyword_retrieve_smart(
     # Each source is an independent database round trip; run them side by side.
     searches = []
     if "quran" in source_filter:
-        searches.append(_SEARCH_POOL.submit(_search_ayahs, terms, per_source, synonyms))
+        searches.append(_SEARCH_POOL.submit(_search_ayahs, terms, per_source, synonyms, supporting))
     if "hadith" in source_filter:
-        searches.append(_SEARCH_POOL.submit(_search_hadiths, terms, per_source, synonyms))
+        searches.append(_SEARCH_POOL.submit(_search_hadiths, terms, per_source, synonyms, supporting))
     if "dua" in source_filter:
         searches.append(_SEARCH_POOL.submit(_search_duas, terms, per_source, dua_categories or None))
     if "tafsir" in source_filter:
-        searches.append(_SEARCH_POOL.submit(_search_tafsir, terms, per_source // 2, synonyms))
+        searches.append(_SEARCH_POOL.submit(_search_tafsir, terms, per_source // 2, synonyms, supporting))
     for search in searches:
         candidates.extend(search.result())
 
@@ -1272,7 +1309,7 @@ def keyword_retrieve_smart(
     # is available; otherwise they compete on relevance like every other candidate.
     searched = pool if extra_terms else [c for c in pool if not c.get("metadata", {}).get("curated")]
     if terms and searched:
-        for c, score in zip(searched, _coverage_scores([c["content"] for c in searched], _roots(terms), None, synonyms)):
+        for c, score in zip(searched, _coverage_scores([c["content"] for c in searched], _roots(terms), None, synonyms, supporting)):
             c["similarity"] = score
 
     ranked = sorted(pool, key=lambda x: x["similarity"], reverse=True)

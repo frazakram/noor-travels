@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_CLOCK_SKEW_MS,
   MAX_ITEMS,
   TOMBSTONE_MS,
   bookmarksCodec,
@@ -43,6 +44,26 @@ describe("mergeItems (same rules as backend sync.merge)", () => {
     const kept = mergeItems([many], NOW);
     assert.equal(Object.keys(kept).length, MAX_ITEMS);
     assert.ok(!("0" in kept) && String(MAX_ITEMS + 2) in kept);
+  });
+});
+
+describe("mergeItems clock-skew clamp (same rule as backend sync.merge)", () => {
+  it("treats a far-future t as now + tolerance, so a real later edit beats it", () => {
+    const wrongClock: SyncItems = { x: { v: "future", t: NOW + 365 * 86_400_000 } };
+    assert.deepEqual(mergeItems([wrongClock], NOW).x, { v: "future", t: NOW + MAX_CLOCK_SKEW_MS });
+    // once real time passes the clamped value, a genuine edit beats it
+    const stored = mergeItems([wrongClock], NOW);
+    const real: SyncItems = { x: { v: "real", t: NOW + MAX_CLOCK_SKEW_MS + 1 } };
+    const later = NOW + 2 * MAX_CLOCK_SKEW_MS;
+    assert.equal(mergeItems([stored, real], later).x.v, "real");
+    assert.equal(mergeItems([real, stored], later).x.v, "real");
+  });
+  it("leaves timestamps inside the tolerance alone and does not mutate its input", () => {
+    const near: SyncItems = { x: { v: 1, t: NOW + MAX_CLOCK_SKEW_MS } };
+    assert.equal(mergeItems([near], NOW).x.t, NOW + MAX_CLOCK_SKEW_MS);
+    const far: SyncItems = { x: { v: 1, t: NOW + 10 * MAX_CLOCK_SKEW_MS } };
+    mergeItems([far], NOW);
+    assert.equal(far.x.t, NOW + 10 * MAX_CLOCK_SKEW_MS);
   });
 });
 
