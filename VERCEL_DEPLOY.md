@@ -26,7 +26,8 @@ is the source of truth for backend settings.
 | `DEEPGRAM_API_KEY` | **Yes** | Khutba Live, Recite, TTS fallback |
 | `EMBEDDING_PROVIDER` | **Yes** | `xenova` — the backend calls the frontend's `/api/embed` (MiniLM, 384 dims, matching `document_chunks.embedding vector(384)`). Do **not** use `openai` (1536 dims). |
 | `AUTH_SECRET` | **Yes** | Long random string that signs login tokens. Without it tokens are derived from `POSTGRES_URL`, so rotating the DB password signs everyone out (a startup warning is logged). |
-| `RESEND_API_KEY` | For password reset | Resend API key. Unset = reset emails are not sent (the request still returns 204). |
+| `SMTP_USER` / `SMTP_PASSWORD` | For password reset (option 1) | Send through SMTP, e.g. a dedicated Gmail account with a Google app password (2-step verification required). Both set = SMTP is used. `SMTP_HOST`/`SMTP_PORT` default to `smtp.gmail.com`/`465`. `MAIL_FROM` is ignored by Gmail, which always sends as the account. |
+| `RESEND_API_KEY` | For password reset (option 2) | Resend API key. Unset = reset emails are not sent (the request still returns 204). |
 | `MAIL_FROM` | For password reset | Sender on a domain verified in Resend, e.g. `Noor Safar <noreply@yourdomain>`. |
 | `FRONTEND_URL` | For password reset | `https://noor-travels-chi.vercel.app`; the emailed link is `<FRONTEND_URL>/account/reset?token=...`. |
 | `RATE_LIMIT_STORAGE_URL` | **Yes** | Shared rate-limit store: the Upstash Redis URL (`rediss://default:<password>@<host>.upstash.io:6379`). Without it limits are counted per serverless instance and reset on every cold start, so they barely limit anything. If Redis is unreachable the API fails open (per-instance counting, `rate_limit_degraded` logged). |

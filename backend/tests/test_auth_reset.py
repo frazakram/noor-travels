@@ -183,6 +183,8 @@ class MailerTest(unittest.TestCase):
     def test_no_api_key_sends_nothing_and_does_not_raise(self):
         with mock.patch.object(mailer, "get_settings") as settings, mock.patch.object(mailer.httpx, "post") as post:
             settings.return_value.resend_api_key = ""
+            settings.return_value.smtp_user = ""
+            settings.return_value.smtp_password = ""
             settings.return_value.frontend_url = "http://localhost:3000"
             self.assertFalse(mailer.send_password_reset("a@b.co", "tok", "en"))
             post.assert_not_called()
@@ -190,12 +192,48 @@ class MailerTest(unittest.TestCase):
     def test_sends_through_resend_with_the_reset_link(self):
         with mock.patch.object(mailer, "get_settings") as settings, mock.patch.object(mailer.httpx, "post") as post:
             settings.return_value.resend_api_key = "re_key"
+            settings.return_value.smtp_user = ""
+            settings.return_value.smtp_password = ""
             settings.return_value.mail_from = "Noor <n@x.test>"
             settings.return_value.frontend_url = "https://site.test/"
             self.assertTrue(mailer.send_password_reset("a@b.co", "tok", "hi"))
             kwargs = post.call_args.kwargs
             self.assertEqual(kwargs["json"]["to"], ["a@b.co"])
             self.assertIn("https://site.test/account/reset?token=tok", kwargs["json"]["text"])
+
+    def _smtp_settings(self, settings, port=465):
+        values = settings.return_value
+        values.smtp_host, values.smtp_port = "smtp.gmail.com", port
+        values.smtp_user, values.smtp_password = "noor@gmail.test", "app-password"
+        values.resend_api_key = "re_key"  # SMTP wins when both are configured
+        values.mail_from = "Noor Safar <onboarding@resend.dev>"
+        values.frontend_url = "https://site.test"
+
+    def test_sends_through_smtp_as_the_smtp_account_with_utf8_body(self):
+        with mock.patch.object(mailer, "get_settings") as settings, \
+                mock.patch.object(mailer.smtplib, "SMTP_SSL") as ssl, mock.patch.object(mailer.httpx, "post") as post:
+            self._smtp_settings(settings)
+            self.assertTrue(mailer.send_password_reset("a@b.co", "tok", "ur"))
+            post.assert_not_called()
+            server = ssl.return_value.__enter__.return_value
+            server.login.assert_called_once_with("noor@gmail.test", "app-password")
+            message = server.send_message.call_args.args[0]
+            self.assertEqual(message["To"], "a@b.co")
+            self.assertIn("noor@gmail.test", message["From"])  # Gmail rewrites any other sender
+            self.assertIn("https://site.test/account/reset?token=tok", message.get_content())
+            self.assertIn("نور سفر", message["Subject"] + message.get_content())
+
+    def test_smtp_on_port_587_upgrades_with_starttls(self):
+        with mock.patch.object(mailer, "get_settings") as settings, mock.patch.object(mailer.smtplib, "SMTP") as plain:
+            self._smtp_settings(settings, port=587)
+            self.assertTrue(mailer.send_password_reset("a@b.co", "tok", "en"))
+            plain.return_value.__enter__.return_value.starttls.assert_called_once()
+
+    def test_smtp_failure_is_reported_as_false_not_raised(self):
+        with mock.patch.object(mailer, "get_settings") as settings, mock.patch.object(mailer.smtplib, "SMTP_SSL") as ssl:
+            self._smtp_settings(settings)
+            ssl.return_value.__enter__.return_value.login.side_effect = mailer.smtplib.SMTPAuthenticationError(535, b"bad")
+            self.assertFalse(mailer.send_password_reset("a@b.co", "tok", "en"))
 
 
 class TokenVersionTest(unittest.TestCase):

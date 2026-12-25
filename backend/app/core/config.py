@@ -19,7 +19,13 @@ class Settings(BaseSettings):
     # Signs auth tokens. Set AUTH_SECRET in prod; the fallback derives a
     # stable secret from the DB URL so tokens survive cold starts either way.
     auth_secret: str = ""
-    # Password-reset email (Resend HTTP API). Without a key nothing is sent and the attempt is logged.
+    # Password-reset email. SMTP (e.g. Gmail with an app password) is used when smtp_user and
+    # smtp_password are set; otherwise the Resend HTTP API. With neither, nothing is sent and the
+    # attempt is logged.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
     resend_api_key: str = ""
     mail_from: str = "Noor Safar <onboarding@resend.dev>"
     # Public site URL used in emailed reset links: <frontend_url>/account/reset?token=...
