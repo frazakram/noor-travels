@@ -362,7 +362,10 @@
   "chapters": [
    "Ablutions (Wudu')"
   ],
-  "id": "t027"
+  "id": "t027",
+  "phrases": [
+   "cleanse yourself after defecation"
+  ]
  },
  {
   "q": "What is the ruling on prayer during menstruation?",
@@ -409,7 +412,8 @@
   "topic": "fasting",
   "lang": "en",
   "verses": {
-   "2:184": "ill"
+   "2:184": "ill",
+   "2:185": "ill"
   },
   "chapters": [
    "Fasting"
@@ -755,7 +759,10 @@
   "contains_any": [
    "visit"
   ],
-  "id": "t055"
+  "id": "t055",
+  "phrases": [
+   "to visit the sick"
+  ]
  },
  {
   "q": "What does Islam say about mocking or insulting others?",

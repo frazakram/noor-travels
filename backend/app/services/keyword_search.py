@@ -491,7 +491,11 @@ def detect_surah_number(question: str) -> int | None:
     best_len = 0
     for row in rows:
         num, name_en, name_tr = _row_fields(row, "number", "name_en", "name_en_translation")
-        for name in (name_en, name_tr or ""):
+        # An English translated name ("Friday", "The Light", "The Cow") is also an ordinary word, so
+        # it only names a surah when the question says surah/chapter; "what is the importance of
+        # Friday prayer" is not a request for Surah Al-Jumu'ah. The transliterated name (Al-Jumu'ah)
+        # is distinctive enough to resolve on the weaker "what is / explain" hints too.
+        for name in ((name_en, name_tr or "") if explicit else (name_en,)):
             norm_name = _normalize_name(name)
             if len(norm_name) < 5:
                 continue

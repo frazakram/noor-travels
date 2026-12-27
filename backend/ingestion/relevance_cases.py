@@ -7,6 +7,8 @@ looked up by their chapter and wording in the database the pipeline itself searc
     verses          {"4:101": "shorten"}   Quran verses; the word must occur in the translation (unit-tested)
     chapters        ["Fasting"]            hadith chapters (chapter_en) a right answer may cite
     contains_any    ["journey", "travel"]  narrows those chapters to hadith whose text has one of these words
+    phrases         ["after defecation"]   also accepts any hadith, in any chapter, whose text has the phrase
+                                           (for a hadith that states the rule but is filed elsewhere)
     prefixes        ["Dua travel"]         other citation prefixes (duas)
     forbid          [...]                  phrases that mark a wrong answer
 
@@ -35,17 +37,21 @@ def _db() -> sqlite3.Connection:
 
 def hadith_refs(case: dict, conn: sqlite3.Connection) -> list[str]:
     """Exact references ("Sahih al-Bukhari 1074") of the hadith the case accepts."""
-    chapters, words = case.get("chapters") or [], case.get("contains_any") or []
-    if not chapters and not words:
-        return []
-    sql, args = "SELECT reference FROM hadiths WHERE 1=1", []
-    if chapters:
-        sql += f" AND chapter_en IN ({','.join('?' * len(chapters))})"
-        args += chapters
-    if words:
-        sql += " AND (" + " OR ".join("lower(english) LIKE ?" for _ in words) + ")"
-        args += [f"%{w.lower()}%" for w in words]
-    return [r["reference"] for r in conn.execute(sql, args)]
+    chapters, words, phrases = case.get("chapters") or [], case.get("contains_any") or [], case.get("phrases") or []
+    refs: list[str] = []
+    if chapters or words:
+        sql, args = "SELECT reference FROM hadiths WHERE 1=1", []
+        if chapters:
+            sql += f" AND chapter_en IN ({','.join('?' * len(chapters))})"
+            args += chapters
+        if words:
+            sql += " AND (" + " OR ".join("lower(english) LIKE ?" for _ in words) + ")"
+            args += [f"%{w.lower()}%" for w in words]
+        refs += [r["reference"] for r in conn.execute(sql, args)]
+    if phrases:
+        sql = "SELECT reference FROM hadiths WHERE " + " OR ".join("lower(english) LIKE ?" for _ in phrases)
+        refs += [r["reference"] for r in conn.execute(sql, [f"%{ph.lower()}%" for ph in phrases])]
+    return list(dict.fromkeys(refs))
 
 
 def resolve(cases: list[dict]) -> list[dict]:

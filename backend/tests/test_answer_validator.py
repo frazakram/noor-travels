@@ -107,6 +107,19 @@ class ConceptCoverageTest(unittest.TestCase):
     def test_alternatives_cover_one_idea_together(self):
         self.assertEqual(concept_coverage([["slander", "gossip", "rumour"]], ["spreading a rumour"]), {"covered": 1, "total": 1})
 
+    def test_a_word_is_not_found_inside_another_word(self):
+        # Substring matching counted "eat" in "great"/"wheat" and "fast" in "steadfast".
+        self.assertEqual(concept_coverage([["eat", "drink"], ["fast"]], ["Allah is great and steadfast; the wheat was heated."])["covered"], 0)
+        self.assertEqual(concept_coverage([["sin"]], ["He was single-minded in his business"])["covered"], 0)
+
+    def test_regular_forms_of_a_word_still_match(self):
+        covered = concept_coverage([["eat"], ["forget"], ["pray"], ["believe"]], ["He eats, was forgetting, the prayer, the believers"])
+        self.assertEqual(covered["covered"], 4)
+
+    def test_a_multi_word_concept_needs_each_of_its_words(self):
+        self.assertEqual(concept_coverage([["break fast"]], ["whoever does not break his fast before sunset"])["covered"], 1)
+        self.assertEqual(concept_coverage([["break fast"]], ["he did not break the bread"])["covered"], 0)
+
     def test_no_concepts_means_no_opinion(self):
         self.assertIsNone(concept_coverage(None, ["text"]))
         self.assertIsNone(concept_coverage([], ["text"]))

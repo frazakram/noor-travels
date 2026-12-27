@@ -33,6 +33,18 @@ class SurahDetectionTest(unittest.TestCase):
         ):
             self.assertIsNone(self.detect(question), question)
 
+    def test_a_translated_name_is_an_ordinary_word_unless_the_question_says_surah(self):
+        # "Friday" is Al-Jumu'ah's translated name; the question is about the prayer, not the surah.
+        for question in (
+            "What is the importance of Friday prayer and who must attend?",
+            "What is the ruling on the Friday sermon?",
+        ):
+            self.assertIsNone(self.detect(question), question)
+
+    def test_the_translated_name_still_resolves_when_asked_for_as_a_surah(self):
+        self.assertEqual(self.detect("Tell me about Surah Friday"), 62)
+        self.assertEqual(self.detect("What is Al-Jumuah about?"), 62)
+
 
 if __name__ == "__main__":
     unittest.main()

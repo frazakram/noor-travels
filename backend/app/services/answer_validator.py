@@ -44,15 +44,52 @@ def _concept_root(word: str) -> str:
     return root
 
 
+_SPLIT = re.compile(r"[\s.,;:!?()\[\]{}\"“”‘’/\\|–—\-]+")
+# Endings that turn a word into another form of itself (pray -> prayer, fast -> fasting, believe ->
+# believers). A word followed by anything else is a different word: single is not sin + gle.
+_ENDINGS = frozenset({
+    "s", "es", "ed", "d", "ing", "ings", "er", "ers", "ion", "ions", "ation", "ations", "ness",
+    "ful", "fully", "less", "ly", "al", "ment", "ments", "ance", "ence", "ity", "ive", "able",
+})
+
+
+def _is_form(token: str, word: str) -> bool:
+    """Whether `token` is `word` or the same word with a regular ending, spelled as English does:
+    stem + ending (pray/prayer), a dropped final e (believe/believing), a doubled consonant
+    (forget/forgetting)."""
+    if token == word:
+        return True
+    if token.startswith(word) and token[len(word):] in _ENDINGS:
+        return True
+    if word.endswith("e") and token.startswith(word[:-1]) and token[len(word) - 1:] in _ENDINGS:
+        return True
+    return token.startswith(word + word[-1]) and token[len(word) + 1:] in _ENDINGS
+
+
+def _covers(word: str, tokens: set[str], roots: set[str]) -> bool:
+    """Whether `word` (or a form of it) is one of the words of the text, never just a piece of
+    another word: "eat" is not found in "great", nor "fast" in "steadfast". A multi-word concept is
+    covered when each of its words is."""
+    parts = [p for p in _SPLIT.split(word.lower().strip()) if p]
+    if not parts:
+        return False
+    if len(parts) > 1:
+        return all(_covers(p, tokens, roots) for p in parts)
+    lower = parts[0]
+    return _concept_root(lower) in roots or any(_is_form(t, lower) for t in tokens)
+
+
 def concept_coverage(concepts: list[list[str]] | None, texts: list[str]) -> dict[str, int] | None:
     """How many of the question's ideas the sources mention, using the rewrite's concept groups
-    (each group is alternative words for one idea; any one covers it). None without concepts."""
+    (each group is alternative words for one idea; any one covers it). None without concepts.
+    Words are matched as words (with inflection), not as pieces of other words."""
     groups = [[w for w in group if isinstance(w, str) and w.strip()] for group in (concepts or [])]
     groups = [g for g in groups if g]
     if not groups:
         return None
-    haystack = " ".join(texts).lower()
-    covered = sum(1 for group in groups if any(_concept_root(w) in haystack for w in group))
+    tokens = {t for t in _SPLIT.split(" ".join(texts).lower()) if t}
+    roots = {_concept_root(t) for t in tokens}
+    covered = sum(1 for group in groups if any(_covers(w, tokens, roots) for w in group))
     return {"covered": covered, "total": len(groups)}
 
 

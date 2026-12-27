@@ -7,7 +7,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.db import DatabaseUnavailable, get_conn, use_sqlite
-from app.services.hybrid_retriever import rerank, semantic_retrieve
+from app.services.hybrid_retriever import align_semantic_scores, rerank, semantic_retrieve
 from app.services.keyword_search import (
     _hadith_topic_terms,
     _search_hadiths,
@@ -236,7 +236,7 @@ def retrieve_for_question(
     # embedding call plus pgvector) runs while the keyword search does.
     semantic_ahead = (
         _SEMANTIC_POOL.submit(semantic_retrieve, semantic_queries, source_filter)
-        if semantic_queries and not matched_clusters and _embedding_chunk_count() > 50
+        if semantic_queries and _embedding_chunk_count() > 50
         else None
     )
     kw_chunks, kw_analysis = keyword_retrieve_smart(question, lang, extra_terms, concepts)
@@ -277,18 +277,22 @@ def retrieve_for_question(
     # Vector search matches meaning rather than words. With model-written phrases it always
     # runs (that's what catches questions worded unlike the translation); without them it's
     # only a backstop when keyword retrieval came up short.
+    # A matched regex theme no longer switches vector search off when the model wrote phrases: the
+    # themes are a coarse stand-in for understanding, and on themed questions (fasting, zakat, Friday)
+    # the model's phrase is often near-verbatim the hadith that answers it. Only the backstop (no
+    # phrases, plenty of keyword results) still defers to a matched theme.
     need_semantic = (
         _embedding_chunk_count() > 50
         and not structured_intent
-        and not matched_clusters
-        and (bool(semantic_queries) or len(candidates) < 5)
+        and (bool(semantic_queries) or (not matched_clusters and len(candidates) < 5))
     )
     if need_semantic:
         try:
-            if semantic_ahead is not None:
-                candidates.extend(semantic_ahead.result())
-            else:
-                candidates.extend(semantic_retrieve([question], source_filter))
+            semantic_hits = (
+                semantic_ahead.result() if semantic_ahead is not None else semantic_retrieve([question], source_filter)
+            )
+            align_semantic_scores(kw_chunks, semantic_hits, settings.rag_min_similarity)
+            candidates.extend(semantic_hits)
         except DatabaseUnavailable:
             raise
         except Exception:
@@ -298,7 +302,9 @@ def retrieve_for_question(
                 extra={"event": "semantic_degraded"},
             )
 
-    merged = rerank(" ".join(analysis["search_terms"]), candidates, settings.rag_retrieval_k)
+    merged = rerank(
+        " ".join(analysis["search_terms"]), candidates, settings.rag_retrieval_k, model_read=bool(extra_terms or semantic_queries)
+    )
     merged = _filter_dua_by_theme(merged, analysis)
 
     if (HADITH_HINT.search(question) or PROPHET_HINT.search(question)) and not any(

@@ -634,7 +634,10 @@ def _chat_with_openai(
         concepts=analysis.get("llm_concepts"),
     )
     chunks = _prioritize_chunks_for_question(standalone or question, chunks)
-    chunks = rerank(standalone, chunks, get_settings().rag_final_k)
+    chunks = rerank(
+        standalone, chunks, get_settings().rag_final_k,
+        model_read=bool(analysis.get("llm_keywords") or analysis.get("llm_phrases")),
+    )
     progress("found", {"sources": [c["source_ref"] for c in chunks[:6]]})
 
     from app.services.keyword_search import extract_search_terms

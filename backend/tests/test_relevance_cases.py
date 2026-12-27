@@ -37,7 +37,7 @@ class ThematicCaseShapeTest(unittest.TestCase):
     def test_every_case_says_what_a_right_answer_cites(self):
         for case in self.cases:
             self.assertTrue(
-                case.get("verses") or case.get("chapters") or case.get("contains_any") or case.get("prefixes"),
+                case.get("verses") or case.get("chapters") or case.get("contains_any") or case.get("prefixes") or case.get("phrases"),
                 f"{case['id']} {case['q']}: no expectation",
             )
 
@@ -78,10 +78,19 @@ class ThematicCasesMatchCorpusTest(unittest.TestCase):
     def test_hadith_selectors_match_something_but_not_everything(self):
         total = self.conn.execute("SELECT COUNT(*) FROM hadiths").fetchone()[0]
         for case in self.cases:
-            if case.get("chapters") or case.get("contains_any"):
+            if case.get("chapters") or case.get("contains_any") or case.get("phrases"):
                 refs = hadith_refs(case, self.conn)
                 self.assertTrue(refs, f"{case['id']} {case['q']}: selects no hadith")
                 self.assertLess(len(refs), total * 0.1, f"{case['id']} {case['q']}: selects too many hadith to mean anything")
+
+    def test_a_phrase_selector_accepts_a_hadith_from_another_chapter(self):
+        case = {"chapters": ["Fasting"], "phrases": ["cleanse yourself after defecation"]}
+        refs = hadith_refs(case, self.conn)
+        row = self.conn.execute("SELECT chapter_en FROM hadiths WHERE lower(english) LIKE ?", ("%cleanse yourself after defecation%",)).fetchone()
+        self.assertIsNotNone(row, "the corpus has the hadith the case names")
+        self.assertNotEqual(row[0], "Fasting")
+        self.assertTrue(any(r.startswith("Sahih al-Bukhari") for r in refs))
+        self.assertEqual(len(refs), len(set(refs)))  # no duplicates when both selectors match
 
     def test_dua_prefixes_exist(self):
         ids = [r[0] for r in self.conn.execute("SELECT id FROM duas")]

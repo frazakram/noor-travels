@@ -26,6 +26,7 @@ back to local mode (Groq unavailable or rate-limited) instead of burning through
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
@@ -120,6 +121,24 @@ CASES: list[dict] = [
 ]
 
 
+class _Events(logging.Handler):
+    """Collects the pipeline's degradation events during one case, so a result decided by a weaker
+    model or by word matching alone (rate-limited rewrite, answer fallback, no vector search) can be
+    told apart from a real one instead of being counted as evidence about relevance."""
+
+    WATCH = {"llm_fallback", "rewrite_degraded", "chat_degraded", "semantic_degraded"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        event = getattr(record, "event", None)
+        if event in self.WATCH:
+            model = getattr(record, "model", "")
+            self.seen.append(f"{event}:{model}" if event == "llm_fallback" and model else event)
+
+
 def _cites(citation: str, expected: str) -> bool:
     """'Quran 37:14' matches 'Quran 37:142' and 'Tafsir 37:142 (ibn_kathir_en)' — same verse, either source."""
     citation = citation.strip("[]")
@@ -204,13 +223,16 @@ def _offline_chat(case: dict) -> dict:
 
 
 def run(
-    only: str = "", kind: str = "", topic: str = "", resume: bool = False, limit: int = 0, offline: bool = False
+    only: str = "", kind: str = "", topic: str = "", resume: bool = False, limit: int = 0, offline: bool = False,
+    out: str = "",
 ) -> int:
     """only: run just the cases whose question contains this text (for iterating on a failure).
     offline: judge the fallback retrieval alone (no LLM, nothing sent to a provider)."""
     global RESULTS_PATH
     if offline:
         RESULTS_PATH = RESULTS_PATH.with_name("eval_relevance_offline_results.json")
+    if out:  # keep runs side by side (baseline vs after) instead of overwriting one file
+        RESULTS_PATH = RESULTS_PATH.with_name(f"eval_relevance_{out}.json")
     cases = all_cases()
     selected = [
         c for c in cases
@@ -225,7 +247,10 @@ def run(
     degraded_in_a_row = 0
     llm_used = 0
     ran = 0
+    events = _Events()
+    logging.getLogger().addHandler(events)
     for case in selected:
+        events.seen.clear()
         started = time.perf_counter()
         if offline:
             result = _offline_chat(case)
@@ -239,7 +264,17 @@ def run(
         ran += 1
         used_llm = not str(mode).endswith("_local") and mode != "local"
         llm_used += used_llm
-        results[case["id"]] = {"q": case["q"], "kind": case["kind"], "topic": case.get("topic", ""), "pass": ok, "mode": mode, "citations": citations[:6]}
+        # Where a failure happened: expected source never retrieved (retrieval) vs retrieved but not
+        # cited / refused (answering). Only meaningful for cases that expect something.
+        source_refs = [str(s.get("ref", "")) for s in (result.get("sources") or [])]
+        expects = not case.get("refuse") and bool(case.get("expect") or case.get("expect_exact") or case.get("verses"))
+        results[case["id"]] = {
+            "q": case["q"], "kind": case["kind"], "topic": case.get("topic", ""), "pass": ok, "mode": mode,
+            "llm_model": result.get("llm_model"), "citations": citations[:6], "sources": source_refs[:12],
+            "retrieved": _hit(case, source_refs) if expects else None,
+            "refused": rag_service._is_refusal_answer(answer),
+            "events": list(events.seen),
+        }
         _save_results(results)
         print(f"[{'PASS' if ok else 'FAIL'}] {elapsed:4.1f}s mode={mode:<11} {case['id']} {case['q']}")
         if not ok:
@@ -268,5 +303,6 @@ if __name__ == "__main__":
     ap.add_argument("--resume", action="store_true", help="skip cases that already have a saved result")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--offline", action="store_true", help="fallback retrieval only: no LLM, no quota")
+    ap.add_argument("--out", default="", help="save to data/eval_relevance_<out>.json (e.g. baseline, after)")
     a = ap.parse_args()
-    sys.exit(run(a.only, a.kind, a.topic, a.resume, a.limit, a.offline))
+    sys.exit(run(a.only, a.kind, a.topic, a.resume, a.limit, a.offline, a.out))
