@@ -23,7 +23,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, 
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
-from app.core.limiter import limiter
+from app.core.limiter import client_ip, limiter
 from app.db import get_cursor, use_sqlite
 from app.services import chat_history, mailer
 
@@ -38,7 +38,15 @@ RESET_TTL_SECONDS = 30 * 60
 RESET_RESEND_AFTER_SECONDS = 60  # a second request inside this window sends nothing new
 # Failed sign-ins per email: LOGIN_MAX_FAILURES inside LOGIN_WINDOW_SECONDS locks that email for
 # LOGIN_LOCK_SECONDS. Counted for unknown emails too, so the lock never reveals which exist.
+#
+# Two counters, both kept in login_attempts (its text key holds either form):
+#   - per (email, client): LOGIN_MAX_FAILURES. One attacker locks only their own address out, so
+#     nobody can lock a victim out of their own account by guessing wrong passwords for it.
+#   - per email overall: LOGIN_MAX_FAILURES_ACCOUNT, much higher. It still stops a guessing attack
+#     spread over many addresses, at the cost that such an attack could lock the account (the
+#     owner can always sign in again by resetting the password, which clears it).
 LOGIN_MAX_FAILURES = 8
+LOGIN_MAX_FAILURES_ACCOUNT = 40
 LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_LOCK_SECONDS = 15 * 60
 
@@ -231,17 +239,29 @@ def _lockout_unavailable() -> None:
     logger.error("login_attempts is missing; apply migration 016", extra={"event": "auth_migration_missing"})
 
 
-def _check_not_locked(email: str) -> None:
-    """429 while this email is locked after too many failed sign-ins. Fails open (signing in
-    still works, unthrottled) until migration 016 has created the table."""
+def _login_keys(email: str, client: str) -> list[tuple[str, int]]:
+    """The login_attempts keys one attempt counts against, with each key's failure limit. A newline
+    cannot occur in an email, so the client form never collides with an email. The client is
+    stored as a keyed hash, never as an address."""
+    who = hmac.new(_secret(), client.encode(), hashlib.sha256).hexdigest()[:16]
+    return [(f"{email}\n{who}", LOGIN_MAX_FAILURES), (email, LOGIN_MAX_FAILURES_ACCOUNT)]
+
+
+def _check_not_locked(email: str, client: str) -> None:
+    """429 while this client (or the whole account) is locked after too many failed sign-ins. Fails
+    open (signing in still works, unthrottled) until migration 016 has created the table."""
+    now = int(time.time())
+    remaining = 0
     try:
         with get_cursor() as cur:
-            cur.execute("SELECT locked_until FROM login_attempts WHERE email = %s", (email,))
-            row = cur.fetchone()
+            for key, _limit in _login_keys(email, client):
+                cur.execute("SELECT locked_until FROM login_attempts WHERE email = %s", (key,))
+                row = cur.fetchone()
+                if row:
+                    remaining = max(remaining, int(row["locked_until"]) - now)
     except _MISSING_TABLE:
         _lockout_unavailable()
         return
-    remaining = int(row["locked_until"]) - int(time.time()) if row else 0
     if remaining > 0:
         raise HTTPException(
             429,
@@ -250,33 +270,34 @@ def _check_not_locked(email: str) -> None:
         )
 
 
-def _record_failed_login(email: str) -> None:
+def _record_failed_login(email: str, client: str) -> None:
     try:
-        _record_failed_login_row(email)
+        _record_failed_login_rows(email, client)
     except _MISSING_TABLE:
         _lockout_unavailable()
 
 
-def _record_failed_login_row(email: str) -> None:
+def _record_failed_login_rows(email: str, client: str) -> None:
     now = int(time.time())
     with get_cursor() as cur:
-        cur.execute("SELECT failures, window_start FROM login_attempts WHERE email = %s", (email,))
-        row = cur.fetchone()
-        if row and now - int(row["window_start"]) < LOGIN_WINDOW_SECONDS:
-            failures, window_start = int(row["failures"]) + 1, int(row["window_start"])
-        else:
-            failures, window_start = 1, now
-        locked_until = now + LOGIN_LOCK_SECONDS if failures >= LOGIN_MAX_FAILURES else 0
-        cur.execute(
-            """
-            INSERT INTO login_attempts (email, failures, window_start, locked_until) VALUES (%s, %s, %s, %s)
-            ON CONFLICT (email) DO UPDATE SET failures = EXCLUDED.failures,
-              window_start = EXCLUDED.window_start, locked_until = EXCLUDED.locked_until
-            """,
-            (email, failures, window_start, locked_until),
-        )
-        if locked_until:
-            logger.warning("Sign-in locked after repeated failures", extra={"event": "login_locked"})
+        for key, limit in _login_keys(email, client):
+            cur.execute("SELECT failures, window_start FROM login_attempts WHERE email = %s", (key,))
+            row = cur.fetchone()
+            if row and now - int(row["window_start"]) < LOGIN_WINDOW_SECONDS:
+                failures, window_start = int(row["failures"]) + 1, int(row["window_start"])
+            else:
+                failures, window_start = 1, now
+            locked_until = now + LOGIN_LOCK_SECONDS if failures >= limit else 0
+            cur.execute(
+                """
+                INSERT INTO login_attempts (email, failures, window_start, locked_until) VALUES (%s, %s, %s, %s)
+                ON CONFLICT (email) DO UPDATE SET failures = EXCLUDED.failures,
+                  window_start = EXCLUDED.window_start, locked_until = EXCLUDED.locked_until
+                """,
+                (key, failures, window_start, locked_until),
+            )
+            if locked_until:
+                logger.warning("Sign-in locked after repeated failures", extra={"event": "login_locked"})
         # Keep the table small: rows whose window and lock are long over carry no information.
         cur.execute(
             "DELETE FROM login_attempts WHERE window_start < %s AND locked_until < %s",
@@ -284,11 +305,18 @@ def _record_failed_login_row(email: str) -> None:
         )
 
 
-def _clear_failed_logins(email: str) -> None:
-    # Its own transaction: a missing table must not roll back the last_login update.
+def _clear_account_attempts(cur, email: str) -> None:
+    """Every counter for this account: the overall one and each client's."""
+    prefix = email + "\n"
+    cur.execute("DELETE FROM login_attempts WHERE email = %s OR substr(email, 1, %s) = %s", (email, len(prefix), prefix))
+
+
+def _clear_failed_logins(email: str, client: str) -> None:
+    """A successful sign-in clears this client's counter only, so one good login from elsewhere
+    cannot wipe the failures an attacker has piled up against the account."""
     try:
-        with get_cursor() as cur:
-            cur.execute("DELETE FROM login_attempts WHERE email = %s", (email,))
+        with get_cursor() as cur:  # its own transaction: a missing table must not roll back last_login
+            cur.execute("DELETE FROM login_attempts WHERE email = %s", (_login_keys(email, client)[0][0],))
     except _MISSING_TABLE:
         _lockout_unavailable()
 
@@ -297,18 +325,19 @@ def _clear_failed_logins(email: str) -> None:
 @limiter.limit("10/minute")
 def login(request: Request, body: LoginRequest):
     email = body.email.strip().lower()
-    _check_not_locked(email)
+    client = client_ip(request)
+    _check_not_locked(email, client)
     with get_cursor() as cur:
         cur.execute("SELECT * FROM users WHERE email = %s", (email,))
         row = cur.fetchone()
     # Hash even when the email is unknown so response time doesn't reveal which emails have accounts.
     stored = row["password_hash"] if row else _dummy_hash()
     if not verify_password(body.password, stored) or not row:
-        _record_failed_login(email)
+        _record_failed_login(email, client)
         raise HTTPException(401, "Email or password is incorrect")
     with get_cursor() as cur:
         cur.execute("UPDATE users SET last_login_at = %s WHERE id = %s", (_now(), row["id"]))
-    _clear_failed_logins(email)
+    _clear_failed_logins(email, client)
     return {"token": issue_token(row["id"], _row_version(row)), "user": _public_user(row)}
 
 
@@ -392,7 +421,7 @@ def reset_password(request: Request, body: ResetPasswordRequest):
         )
         cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
         row = cur.fetchone()
-        cur.execute("DELETE FROM login_attempts WHERE email = %s", (row["email"],))  # same migration as password_resets
+        _clear_account_attempts(cur, row["email"])  # same migration as password_resets
     return {"token": issue_token(row["id"], _row_version(row)), "user": _public_user(row)}
 
 

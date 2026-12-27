@@ -139,6 +139,37 @@ class AuthResetTest(unittest.TestCase):
         self.assertEqual(r.status_code, 429)
         self.assertIn("Retry-After", r.headers)
 
+    def test_an_attacker_cannot_lock_the_owner_out_from_another_address(self):
+        bad = {"email": "ali@example.com", "password": "wrong-password"}
+        attacker = {"x-real-ip": "203.0.113.50"}
+        owner = {"x-real-ip": "198.51.100.7"}
+        for _ in range(auth.LOGIN_MAX_FAILURES):
+            self.assertEqual(self.client.post("/api/auth/login", json=bad, headers=attacker).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/login", json=bad, headers=attacker).status_code, 429)
+        ok = self.client.post("/api/auth/login", json={"email": "ali@example.com", "password": "old-password"}, headers=owner)
+        self.assertEqual(ok.status_code, 200, ok.text)
+
+    def test_guessing_spread_over_many_addresses_still_locks_the_account(self):
+        bad = {"email": "ali@example.com", "password": "wrong-password"}
+        with mock.patch.object(auth, "LOGIN_MAX_FAILURES_ACCOUNT", 6):
+            for i in range(6):  # each address stays far below its own limit
+                headers = {"x-real-ip": f"203.0.113.{i + 1}"}
+                self.assertEqual(self.client.post("/api/auth/login", json=bad, headers=headers).status_code, 401)
+            fresh = {"x-real-ip": "198.51.100.99"}
+            locked = self.client.post("/api/auth/login", json={"email": "ali@example.com", "password": "old-password"}, headers=fresh)
+            self.assertEqual(locked.status_code, 429)
+            # Resetting the password is the owner's way back in, and clears every counter.
+            self.forgot()
+            r = self.client.post("/api/auth/reset-password", json={"token": self.sent[0][1], "password": "brand-new-pass"})
+            self.assertEqual(r.status_code, 200, r.text)
+            again = self.client.post("/api/auth/login", json={"email": "ali@example.com", "password": "brand-new-pass"}, headers=fresh)
+            self.assertEqual(again.status_code, 200, again.text)
+
+    def test_no_address_is_stored_in_login_attempts(self):
+        self.client.post("/api/auth/login", json={"email": "ali@example.com", "password": "wrong-password"}, headers={"x-real-ip": "203.0.113.77"})
+        stored = " ".join(str(r[0]) for r in self.sql("SELECT email FROM login_attempts"))
+        self.assertNotIn("203.0.113.77", stored)
+
     def test_login_still_works_before_migration_016_creates_login_attempts(self):
         with sqlite3.connect(self.path) as conn:
             conn.execute("DROP TABLE login_attempts")
@@ -159,7 +190,8 @@ class AuthResetTest(unittest.TestCase):
             self.client.post("/api/auth/login", json=bad)
         ok = self.client.post("/api/auth/login", json={"email": "ali@example.com", "password": "old-password"})
         self.assertEqual(ok.status_code, 200)
-        self.assertEqual(self.sql("SELECT COUNT(*) FROM login_attempts")[0][0], 0)
+        # This client's counter is cleared; the account-wide one is not (see the test below).
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM login_attempts WHERE email LIKE '%' || char(10) || '%'")[0][0], 0)
         for _ in range(auth.LOGIN_MAX_FAILURES):
             self.client.post("/api/auth/login", json=bad)
         with mock.patch.object(auth.time, "time", return_value=time.time() + auth.LOGIN_LOCK_SECONDS + 5):
